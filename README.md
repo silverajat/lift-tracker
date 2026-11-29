@@ -173,7 +173,10 @@ through a window in the case.*
    of where any crash or hang happened, kept through the restart for the app to show) caught the next one: the
    Bluetooth controller stuck in its advertising on/off command. The pod used to speed up, slow down and stop its
    adverts with movement, and now that the app connects and lets go many times a day, that switching kept landing
-   on a connection. It now advertises once a second, always.
+   on a connection. It now advertises once a second, always. That release then started the adverts only once after
+   each disconnect, so the first time that start failed the pod stayed powered and invisible, and the watchdog saw
+   nothing wrong. Since 0.3.3 it retries every 5 s, restarts itself after 3 h without the app, and restarts (one
+   buzz) whenever it's put on the charger: a reset button for a pod that has none.
 
 Full first-flash and test steps, and the lessons above: [`firmware/pod/BRINGUP.md`](firmware/pod/BRINGUP.md).
 

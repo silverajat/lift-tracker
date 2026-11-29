@@ -169,6 +169,10 @@ static const struct bt_data sd[] = {
  * the crash record caught on 28 Nov was inside its advertising on/off command). */
 #define ADV_PARAM BT_LE_ADV_PARAM(BT_LE_ADV_OPT_CONN, BT_GAP_ADV_SLOW_INT_MIN, BT_GAP_ADV_SLOW_INT_MAX, NULL)
 
+static atomic_t adv_on;   /* the last start worked and nothing has connected since */
+static void adv_apply(struct k_work *w);
+K_WORK_DEFINE(adv_work, adv_apply);
+
 static void adv_apply(struct k_work *w)
 {
 	if (conn) {
@@ -177,12 +181,25 @@ static void adv_apply(struct k_work *w)
 	int err = bt_le_adv_start(ADV_PARAM, ad, ARRAY_SIZE(ad), sd, ARRAY_SIZE(sd));
 
 	if (err && err != -EALREADY) {
-		LOG_ERR("advertising failed (%d)", err);
+		atomic_set(&adv_on, 0);
+		LOG_ERR("advertising failed (%d), will retry", err);
 	} else {
+		atomic_set(&adv_on, 1);
 		LOG_INF("advertising");
 	}
 }
-K_WORK_DEFINE(adv_work, adv_apply);
+
+/* 0.3.2 started the adverts once after a disconnect and never again if that one start failed: powered,
+ * running, invisible (29 Nov). The main loop now calls this every few seconds while they're not on. */
+bool ble_advertising(void)
+{
+	return atomic_get(&adv_on) != 0;
+}
+
+void ble_adv_retry(void)
+{
+	k_work_submit(&adv_work);
+}
 
 /* ---- Connections ------------------------------------------------------------------ */
 static struct bt_conn *conn_get(void)
@@ -196,7 +213,9 @@ static struct bt_conn *conn_get(void)
 
 static void on_connected(struct bt_conn *c, uint8_t err)
 {
+	atomic_set(&adv_on, 0);   /* a connection (even a failed one) ends connectable adverts */
 	if (err) {
+		k_work_submit(&adv_work);
 		return;
 	}
 	k_spinlock_key_t key = k_spin_lock(&conn_lock);

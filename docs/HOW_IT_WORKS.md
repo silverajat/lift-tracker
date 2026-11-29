@@ -151,6 +151,8 @@ Next-morning recovery on days with vs without a habit. Needs 5+ days each way. "
 - It's sealed, with no reset button: a crash restarts it at once, and a 15 s watchdog restarts it if the firmware ever
   hangs. Either way it notes what happened in a corner of memory that survives the restart, and Settings shows it
   under "Pod" (how long it's been running, why it last started, and what ended the run before).
+- Putting it on the charger restarts it (one buzz) unless the app is connected, and it restarts itself after 3 hours
+  without the app: whatever state its Bluetooth gets into, there's always a way back.
   First flash and updates: `firmware/pod/BRINGUP.md`.
 
 ## Google Health extras

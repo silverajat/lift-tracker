@@ -121,6 +121,8 @@ struct app_cmd {
 
 int ble_init(void);
 bool ble_connected(void);
+bool ble_advertising(void);         /* adverts on (as far as the last start knows) */
+void ble_adv_retry(void);
 bool ble_get_cmd(struct app_cmd *out, k_timeout_t wait);
 void ble_stream_sample(const struct sample *s);
 void ble_status_changed(void);

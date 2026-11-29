@@ -147,6 +147,7 @@ void pod_wdt_feed(void)
 	}
 }
 
+#define RESTART_IDLE_H  3       /* no app for this long: restart (see the main loop) */
 #define SAMPLE_HZ       100     /* same as the prototype: the training data carries over */
 #define FW_VERSION      3       /* 3 = pod v2 */
 #define STOP_STILL_S    12      /* app gone mid-set: close it after this much stillness */
@@ -580,6 +581,7 @@ int main(void)
 
 	int64_t last_app = k_uptime_get();
 	bool was_connected = false;
+	int off_charger_s = 0;   /* seconds since it came off the charger (0 while on it, and at boot) */
 	uint8_t seen_taps = imu_taps();
 
 	wdt_start();
@@ -622,6 +624,32 @@ int main(void)
 			gpio_pin_set_dt(&motor, 0);
 		}
 		(void)imu_take_wake();   /* motion no longer changes anything here (see ble.c, advertising) */
+
+		STEP(S_ADV);
+		/* adverts off with nobody connected: start them again (every 5 s until it works) */
+		if (!connected && !ble_advertising() && t % 5 == 0) {
+			ble_adv_retry();
+		}
+
+		/* Two ways back for a sealed pod with no reset button, whatever state its Bluetooth is in:
+		 * - put it on the charger (after 5 s off it) with no app connected: one buzz, fresh start;
+		 * - no app for RESTART_IDLE_H hours (and not in the gym): a silent fresh start. */
+		bool chg = charging();
+
+		if (!chg) {
+			off_charger_s += off_charger_s < 1000;
+		} else {
+			if (off_charger_s >= 5 && !connected && !gym) {
+				LOG_INF("on the charger: restarting");
+				buzz(1);
+				sys_reboot(SYS_REBOOT_COLD);
+			}
+			off_charger_s = 0;
+		}
+		if (!connected && !gym && now - last_app > RESTART_IDLE_H * 3600 * 1000LL) {
+			LOG_INF("no app for %d h: restarting", RESTART_IDLE_H);
+			sys_reboot(SYS_REBOOT_COLD);
+		}
 
 		STEP(S_GYMLOST);
 		/* gym mode with the app gone: back to sleep */
