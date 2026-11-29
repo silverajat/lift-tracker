@@ -202,7 +202,7 @@ set end, rep quality, learning, rest timer and history.
 - Accuracy table on pod v2 once the counter has learned it (upper-body days first: a wrist pod reads those best)
 - Measure battery life over a week (estimated at 5–6 workouts a charge)
 - The filmed demo
-- Notes for a rev B, if there is one: bigger SWD pads, steel under the charger's magnet
+- Notes for a rev B, if there is one: a clip-on debug connector instead of 1.5 mm pads, a hardware reset that doesn't need firmware, steel under the charger's magnet ([incident notes](docs/INCIDENT_2026-11-29.md#for-a-rev-b-board))
 - The rep-counting signal chain in Verilog ([`rtl/`](rtl)), tested with cocotb against the Python model
 
 ## Repository layout
