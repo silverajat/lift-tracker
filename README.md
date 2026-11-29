@@ -176,7 +176,8 @@ through a window in the case.*
    on a connection. It now advertises once a second, always. That release then started the adverts only once after
    each disconnect, so the first time that start failed the pod stayed powered and invisible, and the watchdog saw
    nothing wrong. Since 0.3.3 it retries every 5 s, restarts itself after 3 h without the app, and restarts (one
-   buzz) whenever it's put on the charger: a reset button for a pod that has none.
+   buzz) whenever it's put on the charger: a reset button for a pod that has none. Getting 0.3.3 onto the invisible pod took two hours
+   of hand-held wires on the debug pads: the full story is in [docs/INCIDENT_2026-11-29.md](docs/INCIDENT_2026-11-29.md).
 
 Full first-flash and test steps, and the lessons above: [`firmware/pod/BRINGUP.md`](firmware/pod/BRINGUP.md).
 
@@ -212,7 +213,7 @@ firmware/   Zephyr firmware: pod/ (pod v2), logger/ (the XIAO prototype)
 hardware/   pod-v2/ (board generator, release files, case), earlier prototype cases
 python/     repcount/ (reference counter, learning, set end), tools/ (prototype dump and test scripts)
 rtl/        Verilog + cocotb for the signal pipeline (started)
-tools/      xiao/: double-click scripts for the prototype
+tools/      xiao/: double-click scripts for the prototype; pod-recovery/: bring back a pod no phone can see
 docs/       how the app works, logo, photos
 ```
 

@@ -76,4 +76,7 @@ After the switch, the first update has to go over SWD again.
 - Never let a loose steel washer near a powered board: one bridged pins on the first board, which then booted and dragged the
   battery down (its protection cut out, pads read ~0.7 V). The second board was fine.
 - Test after every step (motor, washer, debug wires off, in the case) and only glue once it still connects the next morning.
-- The firmware now has a 60 s watchdog: a sealed pod has no reset button, so a hang restarts it instead of bricking it.
+- A watchdog isn't a reset button: it only sees a stuck main loop. Since 0.3.3 the charger is one (put it on the charger,
+  one buzz, fresh start), and the pod restarts itself after 3 h without the app. If it ever can't be reached at all:
+  [tools/pod-recovery/](../../tools/pod-recovery/), and the story of why that exists: [docs/INCIDENT_2026-11-29.md](../../docs/INCIDENT_2026-11-29.md).
+- Run new firmware on the XIAO prototype (connect/disconnect churn from a laptop) before it goes to a sealed pod.
