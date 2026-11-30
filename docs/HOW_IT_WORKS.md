@@ -122,6 +122,7 @@ Heart-rate zones are minutes at each share of max HR. Zones 2–3 build your bas
 - **Fat:** 20% of calories (low end of the 20–35% guideline), never under 0.8 g/kg.
 - **Carbs:** everything left.
 - **Fibre:** 14 g per 1,000 kcal (US Dietary Guidelines), never under 26 g (HPB's figure for men).
+- **Which main on which day:** chicken rice with extras (~850 kcal, 122 g carbs) only on sport days: football, badminton, or a run, swim or ride of 30+ minutes, from the Fitbit or logged by hand. Every other day, gym days included, has mixed rice instead (~710 kcal, same ~43 g protein, 2–3× the fibre). A match burns roughly 500–800 kcal, mostly carbs; a lifting session 200–300. The plan switches once the sport shows up, so for a sport later in the day, swap the main yourself.
 - **"Move more" suggestions:** only the extra burn counts. Running ~0.9 kcal per kg per km on top of resting; football 7 METs and badminton 5.5 METs (Compendium of Physical Activities), minus the 1 MET you'd burn sitting anyway.
 
 ## What affects your recovery

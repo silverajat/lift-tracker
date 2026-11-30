@@ -505,6 +505,9 @@ class HubViewModel(app: Application) : AndroidViewModel(app) {
     private val manualHr = HashMap<String, com.silverajat.lifttracker.health.Workout>()
     private val overrides = com.silverajat.lifttracker.activity.ActivityOverrides(app.filesDir)
     private val _items = MutableStateFlow<List<com.silverajat.lifttracker.activity.ActivityItem>>(emptyList())
+    private val _sportDays = MutableStateFlow<Set<LocalDate>>(emptySet())
+    /** Days with sport: the meal plan swaps mixed rice for chicken rice on them. */
+    val sportDays: StateFlow<Set<LocalDate>> = _sportDays
     /** Everything you did, newest first (the Strain page and the Sports tab). */
     val items: StateFlow<List<com.silverajat.lifttracker.activity.ActivityItem>> = _items
 
@@ -523,6 +526,11 @@ class HubViewModel(app: Application) : AndroidViewModel(app) {
             _items.value = withContext(Dispatchers.Default) {
                 com.silverajat.lifttracker.activity.ActivityLog.merge(_days.value, list, manualHr, sessions.all(), overrides.all(), _hrMax.value)
             }
+            // sport days get chicken rice in the meal plan
+            val sport = _items.value.filter { it.sport.label in com.silverajat.lifttracker.meals.SportDays.SPORTS && it.minutes >= com.silverajat.lifttracker.meals.SportDays.MIN_MINUTES }
+                .map { it.start.atZone(zone).toLocalDate() }.toSet()
+            com.silverajat.lifttracker.meals.SportDays.set(sport)
+            _sportDays.value = sport
             learnHrMax(_items.value)
         }
     }

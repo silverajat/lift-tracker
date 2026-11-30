@@ -225,6 +225,19 @@ object Targets {
 
 data class PlannedItem(val slot: Slot, val food: Food, val optional: Boolean = false)
 
+/**
+ * Days with sport (football, badminton, a run, swim or ride of 30+ min), from the activity list: they get chicken rice
+ * with extras instead of mixed rice. The hub fills this in whenever the activities refresh.
+ */
+object SportDays {
+    val SPORTS = setOf("Run", "Football", "Badminton", "Swim", "Cycle")
+    const val MIN_MINUTES = 30
+
+    @Volatile private var days: Set<LocalDate> = emptySet()
+    fun set(d: Set<LocalDate>) { days = d }
+    fun has(date: LocalDate) = date in days
+}
+
 object MealPlan {
     /** Every fruit you have in the bowl, for swapping on any day. */
     val allFruits: List<String> = listOf("kiwi2", "blueberries", "mixed_fruit", "apple", "orange", "guava", "dragon_fruit", "mango")
@@ -244,15 +257,20 @@ object MealPlan {
     fun salad(d: DayOfWeek): Food =
         if (d == DayOfWeek.TUESDAY || d == DayOfWeek.THURSDAY) Foods.get("salad_carrot") else Foods.get("salad_egg")
 
-    /** Main-meal choices for lunch and dinner (order is flexible). */
-    fun mains(d: DayOfWeek): List<Food> =
-        if (weekend(d)) listOf(Foods.get("chicken_rice"), Foods.get("mixed_rice"))
-        else listOf(salad(d), Foods.get("chicken_rice"))
+    /**
+     * Main-meal choices for lunch and dinner (order is flexible). Chicken rice with extras (~850 kcal, 122 g carbs)
+     * only on days with sport, for the fuel; mixed rice (~710 kcal, same protein, 3x the fibre) on every other day,
+     * gym days included (lifting burns far less than a match). Set 30 Nov.
+     */
+    fun mains(d: DayOfWeek, sport: Boolean = false): List<Food> {
+        val rice = Foods.get(if (sport) "chicken_rice" else "mixed_rice")
+        return if (weekend(d)) listOf(rice, Foods.get("mixed_rice")) else listOf(salad(d), rice)
+    }
 
     /** The plan for one day, slot by slot. */
     fun day(date: LocalDate): List<PlannedItem> {
         val d = date.dayOfWeek
-        val (lunch, dinner) = mains(d)
+        val (lunch, dinner) = mains(d, SportDays.has(date))
         val fruits = fruit(d)
         return buildList {
             add(PlannedItem(Slot.BREAKFAST, Foods.get("coconut_water")))
@@ -285,7 +303,7 @@ object MealPlan {
         Breakfast (pre-workout): 250 ml UFC Refresh coconut water on waking, 1 slice FairPrice Enriched White Bread, 20 g honey, 1 banana, caffeine pill 200 mg.
         Post-workout: ${Foods.get("shake").amounts["whey"]?.toInt() ?: 32} g Optimum Nutrition Gold Standard Whey (Mocha Cappuccino) + 3 g creatine in 100 ml Marigold HL Green + 100 ml NutriSoy No Sugar Added (~32 g protein, ~4.8 g fat). Measure everything.
         Mains: (1) Salad bowl: citrus-lime chicken breast, Japanese roasted sesame dressing (ask for less), brown rice + broccoli, chickpeas + edamame + egg (carrot instead of egg on Tue/Thu). (2) Steamed chicken rice set + extra skinless chicken (ask for breast), extra rice, bok choy, half a boiled egg. (3) Mixed rice: rice, 2 portions curry chicken, tofu, egg, cabbage or broccoli.
-        Rotation: Mon-Fri salad + chicken rice; Sat and Sun chicken rice + mixed rice. Salad is usually weekday lunch and should be early (shop may close); chicken rice can be lunch or dinner; order flexible.
+        Rotation: Mon-Fri salad + mixed rice; Sat and Sun mixed rice twice. On days he plays sport (football, badminton, a run, swim or ride of 30+ min, from the Fitbit or logged), one mixed rice becomes chicken rice with extras for the carbs; gym days stay mixed rice (set 30 Nov). Salad is usually weekday lunch and should be early (shop may close); order flexible.
         Afternoon snack: 1 slice bread, 10 g unsalted peanut butter, 10 g honey, 30 g Weet-Bix Original on its own, weighed (added 28 Nov; 106 kcal, 3.7 g protein, 19.8 g carbs, 0.4 g fat, 3.9 g fibre).
         9 PM yoghurt bowl: 30 g Weet-Bix Original crushed in, weighed, just before eating (replaced the 50 g Red Tractor protein clusters on 28 Nov, which had 10 g fat) + 125 g Marigold mixed berries non-fat yoghurt + fruit (Mon 2 kiwis, Tue 125 g blueberries, Wed 1 cup apple/orange/guava, Thu 2 kiwis, Fri 125 g blueberries, Sat 1 cup guava or red dragon fruit, Sun 1 cup mango).
         10 PM supplements: NOW L-OptiZinc 30 mg, NOW magnesium glycinate 200 mg, NOW D3/K2 1,000 IU + 45 mcg, NOW Ultra Omega-3 500 mg EPA + 250 mg DHA.

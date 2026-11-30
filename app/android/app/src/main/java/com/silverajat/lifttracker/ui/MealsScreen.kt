@@ -82,7 +82,8 @@ fun MealsScreen(hub: HubViewModel, startOnLog: Boolean = false) {
     val walks by hub.walks.collectAsStateWithLifecycle()
     val zone = ZoneId.systemDefault()
     val today = LocalDate.now(zone)
-    val plan = remember(date) { MealPlan.day(date) }
+    val sportDays by hub.sportDays.collectAsStateWithLifecycle()
+    val plan = remember(date, date in sportDays) { MealPlan.day(date) }
 
     var editing by remember { mutableStateOf<MealEntry?>(null) }
     var timing by remember { mutableStateOf<MealEntry?>(null) }
@@ -188,7 +189,7 @@ fun MealsScreen(hub: HubViewModel, startOnLog: Boolean = false) {
                         // planned items not yet logged
                         val loggedIds = logged.mapNotNull { it.foodId }.toSet()
                         val options: List<Food> = when {
-                            isMain -> (MealPlan.mains(date.dayOfWeek) + listOf(Foods.get("chicken_rice"), Foods.get("chicken_rice_plain"), Foods.get("mixed_rice"), Foods.get("mixed_rice_red"),
+                            isMain -> (MealPlan.mains(date.dayOfWeek, date in sportDays) + listOf(Foods.get("chicken_rice"), Foods.get("chicken_rice_plain"), Foods.get("mixed_rice"), Foods.get("mixed_rice_red"),
                                 MealPlan.salad(date.dayOfWeek))).distinctBy { it.id }.takeIf { logged.isEmpty() } ?: emptyList()
                             slot == Slot.EXTRA -> listOf(Foods.get("meiji"), Foods.get("konjac"))
                             // the bowl: today's planned items first, then any of your fruits
