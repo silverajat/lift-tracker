@@ -17,8 +17,8 @@ Python (NumPy) · OpenSCAD · GitHub Actions
 
 *One set of preacher curls (10 kg, 8 reps). The counter and the trace come from the pod's own recording of this set:
 the trace is how fast the forearm turns, the signal the counter picked, and each number lands as a rep finishes. The
-video and the pod's data were lined up by matching the arm's movement in the frames to the pod's rotation (they
-agree to within a frame or two over the whole set).*
+video and the pod's data were lined up by matching the arm's movement in the frames to the pod's rotation; after
+that they match rep for rep.*
 
 <p>
 <img src="docs/photos/pod_underside.jpg" width="430" alt="The pod on its strap, underside up: black circuit board with two gold charging contacts and the text LIFT POD v2, silverajat 2026">
