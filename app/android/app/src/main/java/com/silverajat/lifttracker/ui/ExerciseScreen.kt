@@ -321,11 +321,15 @@ private fun ProgressStory(t: List<com.silverajat.lifttracker.data.TopSet>, step:
         sinceBest >= 3 && !heavier -> "Stalled: add a rep to each set before adding weight, or drop 5–10% and build back up."
         else -> null
     }
-    val start = first.timeMs?.let { shortDate.format(Date(it)) } ?: "before the app"
+    // compared with a week ago: the latest session at least 6 days before this one (the start, if there isn't one yet)
+    val weekAgo = last.timeMs?.let { lt -> t.lastOrNull { it.timeMs != null && it.timeMs <= lt - 6 * 86_400_000L } }
+    val base = weekAgo ?: first
+    val start = if (weekAgo != null) "last week (${shortDate.format(Date(weekAgo.timeMs!!))})"
+        else first.timeMs?.let { shortDate.format(Date(it)) } ?: "before the app"
     val cost = if (bodyweight || step <= 0) null else S.stepCost(last.load, last.reps, step, k)
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(C.Surface).padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(head, style = MaterialTheme.typography.titleMedium, color = color)
-        Text("Strength since $start: ${Stats.fmt(first.e1rm)} → ${Stats.fmt(last.e1rm)} kg (%+d%%), ${first.text} → ${last.text}".format(pct(last.e1rm, first.e1rm)),
+        Text("Strength since $start: ${Stats.fmt(base.e1rm)} → ${Stats.fmt(last.e1rm)} kg (%+d%%), ${base.text} → ${last.text}".format(pct(last.e1rm, base.e1rm)),
             style = MaterialTheme.typography.bodyMedium, color = C.Muted)
         cost?.takeIf { it > 0 }?.let { Text("Here +${Stats.fmt(step)} kg ≈ ${it} rep${if (it == 1) "" else "s"}", style = MaterialTheme.typography.bodyMedium, color = C.Muted) }
         tip?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }

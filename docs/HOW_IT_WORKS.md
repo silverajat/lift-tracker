@@ -111,7 +111,7 @@ Heart-rate zones are minutes at each share of max HR. Zones 2–3 build your bas
   - Otherwise, add a rep per set.
 - **Strength arrow:** change in your best set's one-rep max over about 3 weeks.
 - **A lift's graph:** opens on strength (est. 1RM), which goes up with more weight or more reps. Under each point is the set behind it (8.3×11), so you can see which one moved. "Reps at top weight" charts reps alone.
-- **A lift's headline:** from each session's strongest set: new best (heavier, or +N reps at the same weight), heavier, +N reps, down 3%+ in est. 1RM, no new best for 3+ sessions, or holding.
+- **A lift's headline:** from each session's strongest set: new best (heavier, or +N reps at the same weight), heavier, +N reps, down 3%+ in est. 1RM, no new best for 3+ sessions, or holding. Under it, strength against a week ago: the latest session at least 6 days before this one (or the first session, until there is one).
 - **Workout vs last:** compared with the last workout of the same day type. A lift counts as stronger or weaker when its best one-rep max moved more than 1%.
 
 ## Food targets
