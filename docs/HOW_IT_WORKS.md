@@ -127,7 +127,7 @@ Heart-rate zones are minutes at each share of max HR. Zones 2–3 build your bas
 
 ## What affects your recovery
 
-Next-morning recovery on days with vs without a habit. Needs 5+ days each way. "Clear" only when the difference is more than 2.5 × its uncertainty: six habits are tested at once, so the usual 2 would flag a fluke about 1 time in 4.
+Next-morning recovery on days with vs without a habit. Needs 5+ days each way. "Clear" only when the difference is more than 2.5 × its uncertainty: seven habits are tested at once, so the usual 2 would flag a fluke about 1 time in 4. Sleep tea (from 2 Dec) is one of them: nights with it against nights without, which until you skip it means after starting against before, so read it with that in mind.
 
 ## Rep counter
 

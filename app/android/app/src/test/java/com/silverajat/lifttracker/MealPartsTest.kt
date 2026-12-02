@@ -39,4 +39,17 @@ class MealPartsTest {
         assertTrue(day.none { it.food.id == "clusters" })
         assertEquals(2, day.count { it.food.id.startsWith("weetbix") })
     }
+
+    @org.junit.Test
+    fun jamInsteadOfPeanutButterAndHoney() {
+        val j = Foods.get("jam")
+        assertEquals(51.25, j.macros.kcal, 0.3)
+        assertEquals(12.5, j.macros.carbs, 0.05)
+        assertEquals(0.0, j.macros.fat, 1e-9)
+        assertEquals(61.5, Foods.withAmounts(Foods.base("jam")!!, mapOf("g" to 30.0)).macros.kcal, 0.3)
+        val day = com.silverajat.lifttracker.meals.MealPlan.day(java.time.LocalDate.of(2026, 12, 3))
+        assertTrue(day.any { it.food.id == "jam" })
+        assertTrue(day.none { it.food.id == "mayvers10" || it.food.id == "honey10" })
+        assertTrue(day.any { it.food.id == "sleep_tea" })
+    }
 }

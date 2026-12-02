@@ -544,7 +544,7 @@ object Analysis {
             fun v(x: List<Double>) = x.sumOf { (it - x.average()) * (it - x.average()) } / (x.size - 1)
             val se = sqrt(v(with) / with.size + v(without) / without.size)
             val delta = with.average() - without.average()
-            // 2.5, not 2: six habits are tested at once, so plain 2 would flag a fluke about 1 time in 4
+            // 2.5, not 2: seven habits are tested at once, so plain 2 would flag a fluke about 1 time in 4
             Effect(name, with.average(), without.average(), with.size, without.size, se > 0 && abs(delta) > 2.5 * se)
         }.sortedByDescending { abs(it.delta) }
 
@@ -616,6 +616,8 @@ object Analysis {
         habit("10,000+ steps") { d -> healthMap[d]?.steps?.let { it >= 10_000 } }
         val strainByDay = out.associate { it.date to it.strain?.strain }
         habit("Strain 14+") { d -> strainByDay[d]?.let { it >= 14 } }
+        // started 2 Dec: until there are 5+ nights each way this just stays out of the list
+        habit("Sleep tea") { d -> meals[d]?.takeIf { it.isNotEmpty() }?.let { m -> m.any { it.foodId == "sleep_tea" } } }
         habit("Asleep before midnight") { d ->
             healthMap[d.plusDays(1)]?.sleep?.let { bedMinutes(it.start, zone) < 0 }
         }

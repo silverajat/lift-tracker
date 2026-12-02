@@ -85,6 +85,9 @@ object Foods {
         "yoghurt" to one("g", "Yoghurt", "g", 125.0, Macros(95.0, 5.0, 18.1, 0.2)),
         "blueberries" to one("g", "Blueberries", "g", 125.0, Macros(71.0, 0.9, 18.0, 0.4, 3.0)),
         "psyllium" to one("g", "Psyllium husk", "g", 5.0, Macros(20.0, 0.0, 4.0, 0.0, 4.0)),
+        // St Dalfour label, per 100 g: 205 kcal (869 kJ), 0.6 g protein, 0 g fat, 50 g carbs (47 g sugars), 1.1 g fibre.
+        // 25 g on the afternoon slice, weighed, in place of 10 g peanut butter + 10 g honey (2 Dec)
+        "jam" to one("g", "Black cherry spread", "g", 25.0, per(Macros(205.0, 0.6, 50.0, 0.0, 1.1), 100.0) * 25.0),
     )
 
     /** Your usual amounts (food id -> part -> amount), loaded from the meal store. */
@@ -169,6 +172,9 @@ object Foods {
         Food("orange", "Orange, 150 g", Macros(70.0, 1.4, 17.7, 0.2, 3.6)),
         Food("supplements", "Zinc 30 mg, magnesium glycinate 200 mg, D3/K2, omega-3", Macros(10.0, 0.0, 0.0, 1.0)),
         Food("psyllium", "Psyllium husk, 5 g (with water)", Macros(20.0, 0.0, 4.0, 0.0, 4.0), "label"),
+        Food("jam", "St Dalfour Black Cherry spread, 25 g", Macros(51.25, 0.15, 12.5, 0.0, 0.275), "label"),
+        // herbal (apple, vanilla, camomile, passionflower): about 2 kcal a cup
+        Food("sleep_tea", "Twinings Sleep tea (camomile, passionflower), 1 cup", Macros(2.0, 0.0, 0.4, 0.0)),
         Food("meiji", "Meiji High Protein milk, 350 ml", Macros(240.0, 32.0, 20.0, 3.5), "online values"),
         Food("konjac", "Konjac jelly", Macros(5.0, 0.0, 1.2, 0.0, 0.3)),
     )
@@ -281,13 +287,13 @@ object MealPlan {
             add(PlannedItem(Slot.POST_WORKOUT, Foods.get("shake")))
             add(PlannedItem(Slot.LUNCH, lunch))
             add(PlannedItem(Slot.SNACK, Foods.get("bread")))
-            add(PlannedItem(Slot.SNACK, Foods.get("mayvers10")))
-            add(PlannedItem(Slot.SNACK, Foods.get("honey10")))
+            add(PlannedItem(Slot.SNACK, Foods.get("jam")))
             add(PlannedItem(Slot.SNACK, Foods.get("weetbix")))
             add(PlannedItem(Slot.DINNER, dinner))
             add(PlannedItem(Slot.YOGHURT, Foods.get("weetbix_bowl")))
             add(PlannedItem(Slot.YOGHURT, Foods.get("yoghurt")))
             fruits.forEachIndexed { i, f -> add(PlannedItem(Slot.YOGHURT, f, optional = i > 0)) }
+            add(PlannedItem(Slot.SUPPLEMENTS, Foods.get("sleep_tea")))
             add(PlannedItem(Slot.SUPPLEMENTS, Foods.get("supplements")))
             add(PlannedItem(Slot.SUPPLEMENTS, Foods.get("psyllium")))
         }
@@ -304,10 +310,10 @@ object MealPlan {
         Post-workout: ${Foods.get("shake").amounts["whey"]?.toInt() ?: 32} g Optimum Nutrition Gold Standard Whey (Mocha Cappuccino) + 3 g creatine in 100 ml Marigold HL Green + 100 ml NutriSoy No Sugar Added (~32 g protein, ~4.8 g fat). Measure everything.
         Mains: (1) Salad bowl: citrus-lime chicken breast, Japanese roasted sesame dressing (ask for less), brown rice + broccoli, chickpeas + edamame + egg (carrot instead of egg on Tue/Thu). (2) Steamed chicken rice set + extra skinless chicken (ask for breast), extra rice, bok choy, half a boiled egg. (3) Mixed rice: rice, 2 portions curry chicken, tofu, egg, cabbage or broccoli.
         Rotation: Mon-Fri salad + mixed rice; Sat and Sun mixed rice twice. On days he plays sport (football, badminton, a run, swim or ride of 30+ min, from the Fitbit or logged), one mixed rice becomes chicken rice with extras for the carbs; gym days stay mixed rice (set 30 Nov). Salad is usually weekday lunch and should be early (shop may close); order flexible.
-        Afternoon snack: 1 slice bread, 10 g unsalted peanut butter, 10 g honey, 30 g Weet-Bix Original on its own, weighed (added 28 Nov; 106 kcal, 3.7 g protein, 19.8 g carbs, 0.4 g fat, 3.9 g fibre).
+        Afternoon snack: 1 slice bread with 25 g St Dalfour Black Cherry spread, weighed (replaced 10 g peanut butter + 10 g honey on 2 Dec: 4 g less fat, ~40 kcal less, same carbs), 30 g Weet-Bix Original on its own, weighed (added 28 Nov; 106 kcal, 3.7 g protein, 19.8 g carbs, 0.4 g fat, 3.9 g fibre).
         9 PM yoghurt bowl: 30 g Weet-Bix Original crushed in, weighed, just before eating (replaced the 50 g Red Tractor protein clusters on 28 Nov, which had 10 g fat) + 125 g Marigold mixed berries non-fat yoghurt + fruit (Mon 2 kiwis, Tue 125 g blueberries, Wed 1 cup apple/orange/guava, Thu 2 kiwis, Fri 125 g blueberries, Sat 1 cup guava or red dragon fruit, Sun 1 cup mango).
         10 PM supplements: NOW L-OptiZinc 30 mg, NOW magnesium glycinate 200 mg, NOW D3/K2 1,000 IU + 45 mcg, NOW Ultra Omega-3 500 mg EPA + 250 mg DHA.
-        Psyllium husk 5 g once daily around a low-fibre meal with water. Honey 30 g/day. Peanut butter 20 g/day per plan (the snack lists 10 g). Coconut water 250 ml on waking.
+        Psyllium husk 5 g once daily around a low-fibre meal with water. Honey 20 g/day (breakfast). No peanut butter since 2 Dec. Twinings Sleep tea (camomile, passionflower, caffeine-free) every night with the 10 PM supplements, from 2 Dec. Coconut water 250 ml on waking.
         Going out: Meiji 30 g protein drink, skip afternoon snack, enjoy dessert. Lab days: no unnecessary snacking, konjac jelly if needed, no candy or gum.
         Monitor morning weight and compare completed 7-day averages. Review: compare 7-day averages, strength progression, recovery, hunger; if gaining too fast, small calorie cut (peanut butter first); if on track, keep the plan.
     """.trimIndent()
