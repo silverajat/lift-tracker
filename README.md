@@ -3,7 +3,7 @@
 # lift-tracker: a wrist pod that counts your reps
 
 A Fitbit-sized pod I designed and built, plus the Android app it talks to. You wear it on your wrist at the gym
-and it counts reps live as you lift, grades each rep's range of motion against your warm-up, ends the set on its
+and it counts reps live as you lift, grades each rep's range of motion against your recent working sets, ends the set on its
 own when you rack the weight (or when you tap it twice), and buzzes when rest is over. Every corrected set
 teaches the counter, per exercise.
 
@@ -13,7 +13,12 @@ Bluetooth updates, the rep counter (checked against a Python reference model) an
 **Built with:** KiCad (driven from Python) · Zephyr / nRF Connect SDK (C), MCUboot · Kotlin + Jetpack Compose ·
 Python (NumPy) · OpenSCAD · GitHub Actions
 
-> **Demo coming:** a set of preacher curls filmed next to a screen recording of the app counting the reps live.
+<img src="docs/images/demo_preacher_curl.gif" width="480" alt="A single-arm preacher curl, filmed from the machine. A counter in the corner ticks from 0 to 8 as each rep finishes, above a trace of the pod's forearm-turn signal, and ends on '8 reps, counted by the pod'">
+
+*One set of preacher curls (10 kg, 8 reps). The counter and the trace come from the pod's own recording of this set:
+the trace is how fast the forearm turns, the signal the counter picked, and each number lands as a rep finishes. The
+video and the pod's data were lined up by matching the arm's movement in the frames to the pod's rotation (they
+agree to within a frame or two over the whole set).*
 
 <p>
 <img src="docs/photos/pod_underside.jpg" width="430" alt="The pod on its strap, underside up: black circuit board with two gold charging contacts and the text LIFT POD v2, silverajat 2026">
@@ -201,7 +206,6 @@ set end, rep quality, learning, rest timer and history.
 
 - Accuracy table on pod v2 once the counter has learned it (upper-body days first: a wrist pod reads those best)
 - Measure battery life over a week (estimated at 5–6 workouts a charge)
-- The filmed demo
 - Notes for a rev B, if there is one: a clip-on debug connector instead of 1.5 mm pads, a hardware reset that doesn't need firmware, steel under the charger's magnet ([incident notes](docs/INCIDENT_2026-11-29.md#for-a-rev-b-board))
 - The rep-counting signal chain in Verilog ([`rtl/`](rtl)), tested with cocotb against the Python model
 
