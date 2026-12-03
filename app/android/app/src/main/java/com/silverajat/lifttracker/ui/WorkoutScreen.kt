@@ -101,7 +101,7 @@ private val ACTION = 44.dp
 @Composable
 fun WorkoutScreen(vm: AppViewModel, day: Day, onShare: (Session) -> Unit) {
     val session by vm.session.collectAsStateWithLifecycle()
-    // History feeds the PREVIOUS column; reading it here recomposes when it changes.
+    // History feeds the BEST column; reading it here recomposes when it changes.
     val history by vm.history.collectAsStateWithLifecycle()
     val now by vm.now.collectAsStateWithLifecycle()
     val phase by vm.phase.collectAsStateWithLifecycle()
@@ -288,6 +288,17 @@ private fun ExerciseCard(
     onRemove: (SetLog) -> Unit,
 ) {
     val rows = max(plan.size, done.maxOfOrNull { it.setNo } ?: 0) + extraRows
+    // BEST column: the most reps you've done at a row's weight (and add-ons), working sets against working sets
+    // and warm-ups against warm-ups, from earlier sessions (not today's).
+    val history by vm.history.collectAsStateWithLifecycle()
+    val sessionId = vm.session.collectAsStateWithLifecycle().value?.id
+    val bests = remember(history, ex.id, sessionId) {
+        history.filter { it.id != sessionId }.flatMap { it.sets }.filter { it.exerciseId == ex.id && it.reps > 0 }
+            .groupBy { Triple(Math.round(it.weight * 100), it.addons, it.warmup) }
+            .mapValues { (_, v) -> v.maxOf { it.reps } }
+    }
+    fun best(weight: Double?, addons: Int, warm: Boolean): Int? =
+        weight?.let { bests[Triple(Math.round(it * 100), addons, warm)] }
     val group = Routines.group(ex)
     val gc = C.group(group)
     val complete = done.size >= plan.size && plan.isNotEmpty()
@@ -327,7 +338,7 @@ private fun ExerciseCard(
         Spacer(Modifier.height(10.dp))
         Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             HeaderCell("SET", W_SET)
-            HeaderCell("PREVIOUS", W_PREV)
+            HeaderCell("BEST", W_PREV)
             HeaderCell(if (ex.bodyweight) "+KG" else "KG", W_KG)
             HeaderCell("REPS", W_REPS)
             Spacer(Modifier.width(ACTION))
@@ -358,10 +369,13 @@ private fun ExerciseCard(
                 mutableStateOf(d?.let { kg(it.weight) } ?: typed?.let { kg(it.first) } ?: fallback?.let { kg(it.weight) } ?: "")
             }
             val addons = remember(ex.id, i, d) { mutableIntStateOf(d?.addons ?: typed?.second ?: fallback?.addons ?: 0) }
+            val rowKg = d?.weight ?: weightText.value.replace(',', '.').toDoubleOrNull()
+            val rowAddons = d?.addons ?: addons.intValue
+            val rowBest = best(rowKg, rowAddons, kind.intValue >= 1)
             SetRow(
                 label = label,
                 kind = kind.intValue,
-                previous = p?.let { compact(it.weight, it.addons, it.reps, ex.bodyweight) } ?: "–",
+                previous = if (rowKg != null && rowBest != null) compact(rowKg, rowAddons, rowBest, ex.bodyweight) else "–",
                 weight = weightText.value,
                 onWeight = {
                     weightText.value = it
@@ -370,7 +384,7 @@ private fun ExerciseCard(
                 addons = addons.intValue,
                 onAddons = { if (d == null && !isActive) { addonEdit = addons; addonRow = i + 1 to weightText.value } },
                 reps = d?.reps?.toString(),
-                repsHint = p?.reps?.toString() ?: "",
+                repsHint = (rowBest ?: p?.reps)?.toString() ?: "",
                 quality = d?.quality,
                 done = d != null,
                 active = isActive,
