@@ -315,6 +315,6 @@ object MealPlan {
         10 PM supplements: NOW L-OptiZinc 30 mg, NOW magnesium glycinate 200 mg, NOW D3/K2 1,000 IU + 45 mcg, NOW Ultra Omega-3 500 mg EPA + 250 mg DHA.
         Psyllium husk 5 g once daily around a low-fibre meal with water. Honey 20 g/day (breakfast). No peanut butter since 2 Dec. Twinings Sleep tea (camomile, passionflower, caffeine-free) every night with the 10 PM supplements, from 2 Dec. Coconut water 250 ml on waking.
         Going out: Meiji 30 g protein drink, skip afternoon snack, enjoy dessert. Lab days: no unnecessary snacking, konjac jelly if needed, no candy or gum.
-        Monitor morning weight and compare completed 7-day averages. Review: compare 7-day averages, strength progression, recovery, hunger; if gaining too fast, small calorie cut (peanut butter first); if on track, keep the plan.
+        Monitor morning weight and compare completed 7-day averages. Review: compare 7-day averages, strength progression, recovery, hunger; if gaining too fast, small calorie cut (peanut butter is already gone since 2 Dec; next would be the second slice of bread or the honey); if on track, keep the plan. Give any change two weeks before judging it.
     """.trimIndent()
 }

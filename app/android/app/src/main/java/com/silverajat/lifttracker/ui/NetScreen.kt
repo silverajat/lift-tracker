@@ -106,7 +106,7 @@ fun LazyListScope.netItems(a: Analysis.Result?, todayEntries: List<MealEntry>, g
                 SectionLabel("Checked against the scale")
                 if (e.trendKg != null && e.days.any { it.scaleKg != null }) WeightChart(e.days.takeLast(42))
                 e.trendKgPerWeek?.let { k ->
-                    Text("Trend ${"%.1f".format(e.trendKg)} kg, ${"%+.2f".format(k)} kg/week", style = MaterialTheme.typography.titleMedium)
+                    Text("Trend ${"%.1f".format(e.trendKg)} kg, ${"%+.2f".format(k)} kg/week over 2 weeks", style = MaterialTheme.typography.titleMedium)
                 }
                 if (e.avgNet != null && e.scaleNet != null) {
                     val diff = e.avgNet - e.scaleNet
@@ -146,7 +146,7 @@ fun LazyListScope.netItems(a: Analysis.Result?, todayEntries: List<MealEntry>, g
                         Row(verticalAlignment = Alignment.Bottom) {
                             Text("%.1f kg".format(w), style = MaterialTheme.typography.displaySmall.merge(Tnum))
                             an.weight.rateKgPerWeek?.let {
-                                Text("  ${"%+.2f".format(it)} kg/week", style = MaterialTheme.typography.bodyMedium, color = C.Muted, modifier = Modifier.padding(bottom = 6.dp))
+                                Text("  ${"%+.2f".format(it)} kg/week, 3 weeks", style = MaterialTheme.typography.bodyMedium, color = C.Muted, modifier = Modifier.padding(bottom = 6.dp))
                             }
                         }
                         an.weight.lastWeighIn?.let { l ->

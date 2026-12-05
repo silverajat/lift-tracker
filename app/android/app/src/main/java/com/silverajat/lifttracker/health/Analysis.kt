@@ -497,11 +497,11 @@ object Analysis {
         val off = r - goalKgPerWeek
         val kcal = (kotlin.math.abs(off) * 7700 / 7 / 50).roundToInt() * 50
         val goalWord = if (goalKgPerWeek == 0.0) "maintenance" else if (goalKgPerWeek > 0) "gain goal" else "cut"
-        val what = if (rate != null) "trend" else "week"
+        val what = if (rate != null) "3-week trend" else "week"
         val verdict = when {
             kotlin.math.abs(off) <= 0.15 -> if (goalKgPerWeek == 0.0) "Holding steady (%+.2f kg a week, $what): right on maintenance".format(r)
                 else "%+.2f kg a week: right on your $goalWord".format(r)
-            off > 0 -> "Gaining %.2f kg a week ($what), above $goalWord: trim about $kcal kcal a day (peanut butter first)".format(r)
+            off > 0 -> "Gaining %.2f kg a week ($what), above $goalWord: trim about $kcal kcal a day".format(r)
             else -> "Losing %.2f kg a week ($what), below $goalWord: about $kcal kcal a day more".format(-r)
         }
         return WeightResult(last.avgKg, prev?.avgKg, ch, pct, verdict, rate)
