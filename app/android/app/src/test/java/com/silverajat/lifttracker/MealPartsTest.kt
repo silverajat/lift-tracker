@@ -48,7 +48,8 @@ class MealPartsTest {
         assertEquals(0.0, j.macros.fat, 1e-9)
         assertEquals(61.5, Foods.withAmounts(Foods.base("jam")!!, mapOf("g" to 30.0)).macros.kcal, 0.3)
         val day = com.silverajat.lifttracker.meals.MealPlan.day(java.time.LocalDate.of(2026, 12, 3))
-        assertTrue(day.any { it.food.id == "jam" })
+        assertTrue(day.any { it.food.id == "honey15" })    // afternoon slice: 15 g honey since 6 Dec
+        assertEquals(13.35, Foods.get("honey15").macros.carbs, 0.01)
         assertTrue(day.none { it.food.id == "mayvers10" || it.food.id == "honey10" })
         assertTrue(day.any { it.food.id == "sleep_tea" })
     }
