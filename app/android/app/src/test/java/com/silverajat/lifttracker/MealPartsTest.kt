@@ -65,13 +65,13 @@ class MealPartsTest {
             assertTrue(day.any { it.food.id == "makhana" } && day.any { it.food.id == "oats" })
             assertTrue(day.none { it.food.id.startsWith("weetbix") || it.food.id == "mixed_rice" || it.food.id == "shake" })
             val t = mp.plannedTotal(d)
-            assertEquals(2426.0, t.kcal, 15.0)       // ~ the Singapore day
+            assertEquals(2414.0, t.kcal, 15.0)       // ~ the Singapore day
             assertTrue("protein ${t.protein}", t.protein >= 140)
-            assertTrue("fat ${t.fat}", t.fat in 50.0..66.0)
-            assertTrue("fibre ${t.fibre}", t.fibre >= 35)
-            val bowl = Foods.get("home_bowl").macros
-            assertEquals(644.6, bowl.kcal, 1.0)
-            assertEquals(35.5, bowl.protein, 0.2)
+            assertTrue("fat ${t.fat}", t.fat in 45.0..62.0)
+            assertTrue("fibre ${t.fibre}", t.fibre >= 40)
+            assertTrue(day.any { it.food.id == "home_dal_bowl" } && day.any { it.food.id == "home_bowl" })
+            assertEquals(664.1, Foods.get("home_bowl").macros.kcal, 1.0)
+            assertEquals(633.1, Foods.get("home_dal_bowl").macros.kcal, 1.0)
         } finally { mp.home = false }
     }
 }

@@ -71,6 +71,20 @@ object Foods {
         Part("edamame", "Edamame, shelled", "g", 40.0, g100(121.0, 11.9, 8.91, 5.2, 5.2)),
         Part("veg", "Vegetables", "g", 150.0, g100(35.0, 2.4, 7.2, 0.4, 3.3)),
         Part("oil", "Oil", "g", 5.0, Macros(9.0, 0.0, 0.0, 1.0)),
+        // vegetarian sambal (no terasi), about 1 tbsp; an estimate: ~130 kcal, 8 g fat per 100 g with its oil
+        Part("sambal", "Sambal", "g", 15.0, g100(130.0, 1.5, 13.0, 8.0, 2.0)),
+        Part("kecap", "Kecap manis", "g", 0.0, g100(270.0, 2.0, 65.0, 0.0)),
+    )
+    // home dal bowl: lentils (USDA, cooked: 116 kcal, 9.0 g protein, 20.1 g carbs, 0.4 g fat, 7.9 g fibre per 100 g)
+    // with a 5 g oil tadka, tofu, vegetables and green chutney (mint, coriander, chilli, lime, no coconut: an
+    // estimate, ~50 kcal per 100 g)
+    private fun dalBowl() = listOf(
+        Part("rice", "Red rice, cooked", "g", 220.0, g100(123.0, 2.74, 25.6, 0.97, 1.6)),
+        Part("dal", "Dal, cooked", "g", 150.0, g100(116.0, 9.02, 20.1, 0.38, 7.9)),
+        Part("oil", "Oil (tadka)", "g", 5.0, Macros(9.0, 0.0, 0.0, 1.0)),
+        Part("tofu", "Tofu (tahu), raw", "g", 100.0, g100(76.0, 8.08, 1.87, 4.78, 0.3)),
+        Part("veg", "Vegetables", "g", 150.0, g100(35.0, 2.4, 7.2, 0.4, 3.3)),
+        Part("chutney", "Green chutney", "g", 30.0, g100(50.0, 2.0, 8.3, 1.0, 3.3)),
     )
     // home shake: the same whey, in plain milk. Low-fat (about 1.5%) by default; full cream has twice the fat.
     private val homeShake = listOf(
@@ -84,6 +98,7 @@ object Foods {
     private val weighed: Map<String, List<Part>> = mapOf(
         "home_bowl" to homeBowl(250.0),
         "home_bowl_sport" to homeBowl(350.0),
+        "home_dal_bowl" to dalBowl(),
         "home_shake" to homeShake,
         // makhana (fox nuts), plain or dry-roasted: 347 kcal, 9.7 g protein, 76.9 g carbs, 0.1 g fat, 14.7 g fibre per 100 g (ICMR)
         "makhana" to one("g", "Makhana", "g", 30.0, g100(347.0, 9.7, 76.9, 0.1, 14.7) * 30.0),
@@ -203,8 +218,9 @@ object Foods {
         Food("mango", "Mango, 150 g", Macros(90.0, 1.2, 22.5, 0.6, 2.4)),
         Food("papaya", "Papaya, 1 cup (145 g)", Macros(62.0, 0.7, 15.7, 0.4, 2.5)),
         Food("pineapple", "Pineapple, 1 cup (165 g)", Macros(82.0, 0.9, 21.6, 0.2, 2.3)),
-        Food("home_bowl", "Home bowl: red rice, tempeh, tofu, edamame, vegetables", Macros.ZERO),
-        Food("home_bowl_sport", "Home bowl, sport day: more red rice, tempeh, tofu, edamame, vegetables", Macros.ZERO),
+        Food("home_bowl", "Tempeh bowl: red rice, tempeh, tofu, edamame, vegetables, sambal", Macros.ZERO),
+        Food("home_bowl_sport", "Tempeh bowl, sport day: more red rice, tempeh, tofu, edamame, vegetables, sambal", Macros.ZERO),
+        Food("home_dal_bowl", "Dal bowl: red rice, dal, tofu, vegetables, green chutney", Macros.ZERO),
         Food("home_shake", "Shake: whey 32 g + creatine 3 g in 250 ml plain milk", Macros.ZERO),
         Food("makhana", "Makhana (fox nuts), 30 g", Macros.ZERO, "ICMR"),
         Food("oats", "Rolled oats, 30 g", Macros.ZERO),
@@ -310,14 +326,14 @@ object MealPlan {
      * gym days included (lifting burns far less than a match). Set 30 Nov.
      */
     fun mains(d: DayOfWeek, sport: Boolean = false): List<Food> {
-        if (home) return listOf(Foods.get(if (sport) "home_bowl_sport" else "home_bowl"), Foods.get("home_bowl"))
+        if (home) return listOf(Foods.get("home_dal_bowl"), Foods.get(if (sport) "home_bowl_sport" else "home_bowl"))
         val rice = Foods.get(if (sport) "chicken_rice" else "mixed_rice")
         return if (weekend(d)) listOf(rice, Foods.get("mixed_rice")) else listOf(salad(d), rice)
     }
 
     /**
      * At home in Indonesia (vegetarian, cooking for yourself), from Dec 2026: Settings > Food. Same slots and about
-     * the same day: ~2,500 kcal, ~155 g protein, ~60 g fat, ~350 g carbs, ~40 g fibre.
+     * the same day: ~2,410 kcal, ~150 g protein, ~54 g fat, ~350 g carbs, ~47 g fibre.
      */
     @Volatile var home: Boolean = false
 
@@ -349,7 +365,7 @@ object MealPlan {
             add(PlannedItem(Slot.YOGHURT, homeFruit(date.dayOfWeek)))
             add(PlannedItem(Slot.SUPPLEMENTS, Foods.get("sleep_tea")))
             add(PlannedItem(Slot.SUPPLEMENTS, Foods.get("supplements")))
-            add(PlannedItem(Slot.SUPPLEMENTS, Foods.get("psyllium")))
+            // no psyllium: the dal and makhana already bring ~47 g of fibre
         }
     }
 
@@ -391,11 +407,12 @@ object MealPlan {
         NOW AT HOME IN INDONESIA (Dec 2026 holidays, with his parents): vegetarian, cooking his own meals. Same targets as below.
         Breakfast (pre-workout): 1 slice white bread, 20 g honey, 1 banana, caffeine pill 200 mg; fresh coconut water optional.
         Post-workout shake AND an afternoon shake: 32 g Optimum Nutrition Gold Standard whey (bought locally; official Tokopedia store) + 3 g creatine (post-workout) in 250 ml plain low-fat milk (full cream if that's all there is: +4 g fat a shake). Plain milk has ~3.3 g protein per 100 ml; flavoured/kids' boxed milk has less.
-        Lunch and dinner, the home bowl, every part weighed: 250 g cooked red rice, 60 g tempeh and 100 g tofu (weighed raw; pan-fried, baked, air-fried or steamed with 5 g oil for the bowl, not deep-fried), 40 g shelled edamame, 150 g vegetables. ~645 kcal, ~36 g protein, ~85 g carbs, ~21 g fat, ~11 g fibre. On sport days one bowl has 350 g rice.
+        Lunch: dal bowl, weighed: 220 g cooked red rice, 150 g cooked dal with a 5 g oil tadka, 100 g tofu (raw), 150 g vegetables, 30 g green chutney (mint, coriander, chilli, lime, no coconut). ~633 kcal, ~32 g protein, ~102 g carbs, ~13 g fat, ~22 g fibre.
+        Dinner: tempeh bowl, weighed: 250 g cooked red rice, 60 g tempeh + 100 g tofu (raw; pan-fried, baked, air-fried or steamed with 5 g oil, not deep-fried), 40 g shelled edamame, 150 g vegetables, 1 tbsp vegetarian sambal (no terasi); kecap manis optional (~50 kcal a tbsp). ~664 kcal, ~36 g protein, ~87 g carbs, ~23 g fat, ~12 g fibre. On sport days 350 g rice. Order of the two bowls is flexible.
         Afternoon snack: 30 g makhana (fox nuts), plain or dry-roasted (~104 kcal, 23 g carbs, 4.4 g fibre), with the second shake.
         9 PM yoghurt bowl: 125 g plain yoghurt + 30 g rolled oats (for the Weet-Bix) + local fruit (Mon/Sun papaya, Tue guava, Wed pineapple, Thu dragon fruit, Fri orange, Sat mango).
-        Supplements, psyllium and sleep tea as in Singapore. Other vegetarian protein there: kacang hijau and other beans, peanuts (count peanut sauce as fat), soy milk, eggs and paneer if the family eats them.
-        Day total ~2,500 kcal, ~155 g protein, ~60 g fat, ~350 g carbs, ~40 g fibre.
+        Supplements and sleep tea as in Singapore; no psyllium (the dal already brings the fibre). Other vegetarian protein there: kacang hijau and other beans, peanuts (count peanut sauce as fat), soy milk, eggs and paneer if the family eats them.
+        Day total ~2,410 kcal, ~150 g protein, ~54 g fat, ~350 g carbs, ~47 g fibre.
     """.trimIndent()
 
     private fun describeSg(): String = """
