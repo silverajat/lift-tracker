@@ -61,17 +61,18 @@ class MealPartsTest {
         try {
             val d = java.time.LocalDate.of(2026, 12, 14)   // a Monday at home
             val day = mp.day(d)
-            assertEquals(2, day.count { it.food.id == "home_shake" })
+            assertEquals(1, day.count { it.food.id == "home_shake" })
             assertTrue(day.any { it.food.id == "makhana" } && day.any { it.food.id == "oats" })
             assertTrue(day.none { it.food.id.startsWith("weetbix") || it.food.id == "mixed_rice" || it.food.id == "shake" })
             val t = mp.plannedTotal(d)
-            assertEquals(2414.0, t.kcal, 15.0)       // ~ the Singapore day
-            assertTrue("protein ${t.protein}", t.protein >= 140)
-            assertTrue("fat ${t.fat}", t.fat in 45.0..62.0)
+            assertEquals(2421.0, t.kcal, 15.0)       // ~ the Singapore day
+            assertTrue("protein ${t.protein}", t.protein in 118.0..132.0)   // the 2.2 g/kg target, not more
+            assertTrue("carbs ${t.carbs}", t.carbs >= 380)
+            assertTrue("fat ${t.fat}", t.fat in 46.0..58.0)              // above the 0.8 g/kg floor
             assertTrue("fibre ${t.fibre}", t.fibre >= 40)
             assertTrue(day.any { it.food.id == "home_dal_bowl" } && day.any { it.food.id == "home_bowl" })
-            assertEquals(664.1, Foods.get("home_bowl").macros.kcal, 1.0)
-            assertEquals(633.1, Foods.get("home_dal_bowl").macros.kcal, 1.0)
+            assertEquals(737.9, Foods.get("home_bowl").macros.kcal, 1.0)
+            assertEquals(706.9, Foods.get("home_dal_bowl").macros.kcal, 1.0)
         } finally { mp.home = false }
     }
 }

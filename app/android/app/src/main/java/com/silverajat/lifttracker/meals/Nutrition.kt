@@ -79,7 +79,7 @@ object Foods {
     // with a 5 g oil tadka, tofu, vegetables and green chutney (mint, coriander, chilli, lime, no coconut: an
     // estimate, ~50 kcal per 100 g)
     private fun dalBowl() = listOf(
-        Part("rice", "Red rice, cooked", "g", 220.0, g100(123.0, 2.74, 25.6, 0.97, 1.6)),
+        Part("rice", "Red rice, cooked", "g", 280.0, g100(123.0, 2.74, 25.6, 0.97, 1.6)),
         Part("dal", "Dal, cooked", "g", 150.0, g100(116.0, 9.02, 20.1, 0.38, 7.9)),
         Part("oil", "Oil (tadka)", "g", 5.0, Macros(9.0, 0.0, 0.0, 1.0)),
         Part("tofu", "Tofu (tahu), raw", "g", 100.0, g100(76.0, 8.08, 1.87, 4.78, 0.3)),
@@ -96,8 +96,8 @@ object Foods {
 
     /** Things you weigh or measure, and their ingredients. */
     private val weighed: Map<String, List<Part>> = mapOf(
-        "home_bowl" to homeBowl(250.0),
-        "home_bowl_sport" to homeBowl(350.0),
+        "home_bowl" to homeBowl(310.0),
+        "home_bowl_sport" to homeBowl(410.0),
         "home_dal_bowl" to dalBowl(),
         "home_shake" to homeShake,
         // makhana (fox nuts), plain or dry-roasted: 347 kcal, 9.7 g protein, 76.9 g carbs, 0.1 g fat, 14.7 g fibre per 100 g (ICMR)
@@ -333,7 +333,7 @@ object MealPlan {
 
     /**
      * At home in Indonesia (vegetarian, cooking for yourself), from Dec 2026: Settings > Food. Same slots and about
-     * the same day: ~2,410 kcal, ~150 g protein, ~54 g fat, ~350 g carbs, ~47 g fibre.
+     * the same day: ~2,420 kcal, ~124 g protein, ~50 g fat, ~390 g carbs, ~52 g fibre.
      */
     @Volatile var home: Boolean = false
 
@@ -358,7 +358,8 @@ object MealPlan {
             add(PlannedItem(Slot.POST_WORKOUT, Foods.get("home_shake")))
             add(PlannedItem(Slot.LUNCH, lunch))
             add(PlannedItem(Slot.SNACK, Foods.get("makhana")))
-            add(PlannedItem(Slot.SNACK, Foods.get("home_shake")))
+            // one shake a day at home: protein ~125 g (the 2.2 g/kg target), the room goes to carbs (6 Dec)
+            add(PlannedItem(Slot.SNACK, Foods.get("banana")))
             add(PlannedItem(Slot.DINNER, dinner))
             add(PlannedItem(Slot.YOGHURT, Foods.get("yoghurt_plain")))
             add(PlannedItem(Slot.YOGHURT, Foods.get("oats")))
@@ -406,13 +407,14 @@ object MealPlan {
     private fun describeHome(): String = """
         NOW AT HOME IN INDONESIA (Dec 2026 holidays, with his parents): vegetarian, cooking his own meals. Same targets as below.
         Breakfast (pre-workout): 1 slice white bread, 20 g honey, 1 banana, caffeine pill 200 mg; fresh coconut water optional.
-        Post-workout shake AND an afternoon shake: 32 g Optimum Nutrition Gold Standard whey (bought locally; official Tokopedia store) + 3 g creatine (post-workout) in 250 ml plain low-fat milk (full cream if that's all there is: +4 g fat a shake). Plain milk has ~3.3 g protein per 100 ml; flavoured/kids' boxed milk has less.
-        Lunch: dal bowl, weighed: 220 g cooked red rice, 150 g cooked dal with a 5 g oil tadka, 100 g tofu (raw), 150 g vegetables, 30 g green chutney (mint, coriander, chilli, lime, no coconut). ~633 kcal, ~32 g protein, ~102 g carbs, ~13 g fat, ~22 g fibre.
-        Dinner: tempeh bowl, weighed: 250 g cooked red rice, 60 g tempeh + 100 g tofu (raw; pan-fried, baked, air-fried or steamed with 5 g oil, not deep-fried), 40 g shelled edamame, 150 g vegetables, 1 tbsp vegetarian sambal (no terasi); kecap manis optional (~50 kcal a tbsp). ~664 kcal, ~36 g protein, ~87 g carbs, ~23 g fat, ~12 g fibre. On sport days 350 g rice. Order of the two bowls is flexible.
-        Afternoon snack: 30 g makhana (fox nuts), plain or dry-roasted (~104 kcal, 23 g carbs, 4.4 g fibre), with the second shake.
+        Post-workout shake (one a day at home; a second only on a low-protein day): 32 g Optimum Nutrition Gold Standard whey (bought locally; official Tokopedia store) + 3 g creatine (post-workout) in 250 ml plain low-fat milk (full cream if that's all there is: +4 g fat a shake). Plain milk has ~3.3 g protein per 100 ml; flavoured/kids' boxed milk has less.
+        Lunch: dal bowl, weighed: 280 g cooked red rice, 150 g cooked dal with a 5 g oil tadka, 100 g tofu (raw), 150 g vegetables, 30 g green chutney (mint, coriander, chilli, lime, no coconut). ~707 kcal, ~34 g protein, ~117 g carbs, ~14 g fat, ~23 g fibre.
+        Dinner: tempeh bowl, weighed: 310 g cooked red rice, 60 g tempeh + 100 g tofu (raw; pan-fried, baked, air-fried or steamed with 5 g oil, not deep-fried), 40 g shelled edamame, 150 g vegetables, 1 tbsp vegetarian sambal (no terasi); kecap manis optional (~50 kcal a tbsp). ~738 kcal, ~37 g protein, ~102 g carbs, ~23 g fat, ~13 g fibre. On sport days 410 g rice. Order of the two bowls is flexible.
+        Afternoon snack: 30 g makhana (fox nuts), plain or dry-roasted (~104 kcal, 23 g carbs, 4.4 g fibre) + 1 banana.
+        Vegetables (150 g a bowl, about 1.5 cups cooked): any non-starchy ones: kangkung, bayam, sawi/caisim, buncis, broccoli, cauliflower, cabbage, carrot, labu siam, tomato, cucumber. Potato, corn and peas count as carbs, not vegetables.
         9 PM yoghurt bowl: 125 g plain yoghurt + 30 g rolled oats (for the Weet-Bix) + local fruit (Mon/Sun papaya, Tue guava, Wed pineapple, Thu dragon fruit, Fri orange, Sat mango).
         Supplements and sleep tea as in Singapore; no psyllium (the dal already brings the fibre). Other vegetarian protein there: kacang hijau and other beans, peanuts (count peanut sauce as fat), soy milk, eggs and paneer if the family eats them.
-        Day total ~2,410 kcal, ~150 g protein, ~54 g fat, ~350 g carbs, ~47 g fibre.
+        Day total ~2,420 kcal, ~124 g protein (his 2.2 g/kg target), ~50 g fat, ~390 g carbs, ~52 g fibre. Tuned on 6 Dec: protein at target, everything else to carbs.
     """.trimIndent()
 
     private fun describeSg(): String = """
