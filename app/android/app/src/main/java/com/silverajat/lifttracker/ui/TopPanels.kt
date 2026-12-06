@@ -102,6 +102,12 @@ fun SettingsScreen(hub: HubViewModel, vm: com.silverajat.lifttracker.AppViewMode
             }
         }
         item {
+            val home by hub.planHome.collectAsStateWithLifecycle()
+            Group("Food") {
+                Toggle("At home in Indonesia", if (home) "Vegetarian plan: home bowls, two shakes, makhana" else "Singapore plan: hawker mains", home) { hub.setPlanHome(it) }
+            }
+        }
+        item {
             Group("Focus timer") {
                 PrefToggle(prefs, GardenViewModel.PAUSE_AWAY, "Pause while I'm in other apps", "Locking the phone doesn't pause it")
             }

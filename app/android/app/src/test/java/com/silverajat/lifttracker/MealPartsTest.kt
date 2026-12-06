@@ -53,4 +53,25 @@ class MealPartsTest {
         assertTrue(day.none { it.food.id == "mayvers10" || it.food.id == "honey10" })
         assertTrue(day.any { it.food.id == "sleep_tea" })
     }
+
+    @org.junit.Test
+    fun homePlanInIndonesiaMatchesTheDay() {
+        val mp = com.silverajat.lifttracker.meals.MealPlan
+        mp.home = true
+        try {
+            val d = java.time.LocalDate.of(2026, 12, 14)   // a Monday at home
+            val day = mp.day(d)
+            assertEquals(2, day.count { it.food.id == "home_shake" })
+            assertTrue(day.any { it.food.id == "makhana" } && day.any { it.food.id == "oats" })
+            assertTrue(day.none { it.food.id.startsWith("weetbix") || it.food.id == "mixed_rice" || it.food.id == "shake" })
+            val t = mp.plannedTotal(d)
+            assertEquals(2426.0, t.kcal, 15.0)       // ~ the Singapore day
+            assertTrue("protein ${t.protein}", t.protein >= 140)
+            assertTrue("fat ${t.fat}", t.fat in 50.0..66.0)
+            assertTrue("fibre ${t.fibre}", t.fibre >= 35)
+            val bowl = Foods.get("home_bowl").macros
+            assertEquals(644.6, bowl.kcal, 1.0)
+            assertEquals(35.5, bowl.protein, 0.2)
+        } finally { mp.home = false }
+    }
 }

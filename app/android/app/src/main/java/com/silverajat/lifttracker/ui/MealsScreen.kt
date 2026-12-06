@@ -83,7 +83,8 @@ fun MealsScreen(hub: HubViewModel, startOnLog: Boolean = false) {
     val zone = ZoneId.systemDefault()
     val today = LocalDate.now(zone)
     val sportDays by hub.sportDays.collectAsStateWithLifecycle()
-    val plan = remember(date, date in sportDays) { MealPlan.day(date) }
+    val planHome by hub.planHome.collectAsStateWithLifecycle()
+    val plan = remember(date, date in sportDays, planHome) { MealPlan.day(date) }
 
     var editing by remember { mutableStateOf<MealEntry?>(null) }
     var timing by remember { mutableStateOf<MealEntry?>(null) }
@@ -256,6 +257,13 @@ private fun short(f: Food): String = when (f.id) {
     "mayvers10" -> "Peanut butter"
     "jam" -> "Black cherry spread"
     "sleep_tea" -> "Sleep tea"
+    "home_bowl", "home_bowl_sport" -> "Home bowl"
+    "home_shake" -> "Shake"
+    "makhana" -> "Makhana"
+    "oats" -> "Oats"
+    "yoghurt_plain" -> "Yoghurt"
+    "papaya" -> "Papaya"
+    "pineapple" -> "Pineapple"
     "clusters" -> "Clusters"
     "yoghurt" -> "Yoghurt"
     "supplements" -> "Supplements"

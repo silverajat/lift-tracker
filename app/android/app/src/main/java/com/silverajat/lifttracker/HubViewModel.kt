@@ -52,6 +52,14 @@ class HubViewModel(app: Application) : AndroidViewModel(app) {
     private val chatStore = ChatStore(app.filesDir)
     private val sessions = SessionStore(app)
     private val prefs = app.getSharedPreferences("hub", Context.MODE_PRIVATE)
+    private val _planHome = MutableStateFlow(prefs.getBoolean("plan_home", false).also { com.silverajat.lifttracker.meals.MealPlan.home = it })
+    /** Meal plan: at home in Indonesia (vegetarian) instead of Singapore. */
+    val planHome: StateFlow<Boolean> = _planHome
+    fun setPlanHome(on: Boolean) {
+        com.silverajat.lifttracker.meals.MealPlan.home = on
+        prefs.edit().putBoolean("plan_home", on).apply()
+        _planHome.value = on
+    }
     private val files = app.filesDir
 
     /** The week starting on [monday] (Monday to Sunday, or to today), next to the week before. */
