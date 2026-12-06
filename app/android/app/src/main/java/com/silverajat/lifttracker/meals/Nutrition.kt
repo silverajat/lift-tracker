@@ -73,13 +73,13 @@ object Foods {
         Part("edamame", "Edamame, shelled", "g", 40.0, g100(121.0, 11.9, 8.91, 5.2, 5.2)),
         Part("veg", "Vegetables", "g", 150.0, g100(35.0, 2.4, 7.2, 0.4, 3.3)),
         Part("oil", "Oil", "g", 5.0, Macros(9.0, 0.0, 0.0, 1.0)),
-        // vegetarian sambal (no terasi), about 1 tbsp; an estimate: ~130 kcal, 8 g fat per 100 g with its oil
-        Part("sambal", "Sambal", "g", 15.0, g100(130.0, 1.5, 13.0, 8.0, 2.0)),
+        // green chutney (mint, coriander, chilli, lime, no coconut: an estimate, ~50 kcal per 100 g); no sambal
+        Part("chutney", "Green chutney", "g", 30.0, g100(50.0, 2.0, 8.3, 1.0, 3.3)),
         Part("kecap", "Kecap manis", "g", 0.0, g100(270.0, 2.0, 65.0, 0.0)),
     )
     // home dal-rice plate, Indian style: white basmati rice; dal (lentils, USDA cooked: 116 kcal, 9.0 g protein,
     // 20.1 g carbs, 0.4 g fat, 7.9 g fibre per 100 g) with a 5 g oil tadka; a sabzi of 150 g vegetables cooked in
-    // 5 g oil; tofu; green chutney (mint, coriander, chilli, lime, no coconut: an estimate, ~50 kcal per 100 g).
+    // 5 g oil; tofu.
     // Roti (whole wheat, no ghee, 40 g: USDA chapati) and paneer (~296 kcal, 18 g protein, 23 g fat per 100 g) are
     // there to swap in, at 0.
     private fun dalBowl() = listOf(
@@ -95,7 +95,6 @@ object Foods {
         Part("sabzi_oil", "Oil (sabzi)", "g", 5.0, Macros(9.0, 0.0, 0.0, 1.0)),
         Part("tofu", "Tofu, raw (half blended into the dal)", "g", 100.0, g100(76.0, 8.08, 1.87, 4.78, 0.3)),
         Part("paneer", "Paneer", "g", 0.0, g100(296.0, 18.0, 3.0, 23.0)),
-        Part("chutney", "Green chutney", "g", 30.0, g100(50.0, 2.0, 8.3, 1.0, 3.3)),
     )
     // home shake: the same whey, in plain milk. Low-fat (about 1.5%) by default; full cream has twice the fat.
     private val homeShake = listOf(
@@ -229,9 +228,9 @@ object Foods {
         Food("mango", "Mango, 150 g", Macros(90.0, 1.2, 22.5, 0.6, 2.4)),
         Food("papaya", "Papaya, 1 cup (145 g)", Macros(62.0, 0.7, 15.7, 0.4, 2.5)),
         Food("pineapple", "Pineapple, 1 cup (165 g)", Macros(82.0, 0.9, 21.6, 0.2, 2.3)),
-        Food("home_bowl", "Tempeh bowl: red rice, tempeh, tofu, edamame, vegetables, sambal", Macros.ZERO),
-        Food("home_bowl_sport", "Tempeh bowl, sport day: more red rice, tempeh, tofu, edamame, vegetables, sambal", Macros.ZERO),
-        Food("home_dal_bowl", "Lunch plate: 2 rotis, dal makhani, tofu sabzi, green chutney", Macros.ZERO),
+        Food("home_bowl", "Tempeh bowl: red rice, tempeh, tofu, edamame, vegetables, green chutney", Macros.ZERO),
+        Food("home_bowl_sport", "Tempeh bowl, sport day: more red rice, tempeh, tofu, edamame, vegetables, green chutney", Macros.ZERO),
+        Food("home_dal_bowl", "Lunch plate: 2 rotis, dal makhani, tofu sabzi", Macros.ZERO),
         Food("home_shake", "Shake: whey 32 g + creatine 3 g in 250 ml plain milk", Macros.ZERO),
         Food("makhana", "Makhana (fox nuts), 30 g", Macros.ZERO, "ICMR"),
         Food("oats", "Rolled oats, 30 g", Macros.ZERO),
@@ -344,7 +343,7 @@ object MealPlan {
 
     /**
      * At home in Indonesia (vegetarian, cooking for yourself), from Dec 2026: Settings > Food. Same slots and about
-     * the same day: ~2,410 kcal, ~125 g protein, ~55 g fat, ~379 g carbs, ~54 g fibre.
+     * the same day: ~2,390 kcal, ~125 g protein, ~54 g fat, ~377 g carbs, ~53 g fibre.
      */
     @Volatile var home: Boolean = false
 
@@ -419,13 +418,13 @@ object MealPlan {
         NOW AT HOME IN INDONESIA (Dec 2026 holidays, with his parents): vegetarian, cooking his own meals. Same targets as below.
         Breakfast (pre-workout): 1 slice white bread, 20 g honey, 1 banana, caffeine pill 200 mg; fresh coconut water optional.
         Post-workout shake (one a day at home; a second only on a low-protein day): 32 g Optimum Nutrition Gold Standard whey (bought locally; official Tokopedia store) + 3 g creatine (post-workout) in 250 ml plain low-fat milk (full cream if that's all there is: +4 g fat a shake). Plain milk has ~3.3 g protein per 100 ml; flavoured/kids' boxed milk has less.
-        Lunch (made fresh daily, weighed dry/raw): 2 rotis from 60 g whole-wheat atta (no ghee); light dal makhani from 50 g dry whole urad (or 40 g urad + 10 g rajma) with 80 g onion and tomato, 50 g of the tofu blended in instead of cream, and 1 tsp butter or ghee; sabzi of 150 g vegetables and the other 50 g tofu in 1 tsp oil; 30 g green chutney (no coconut). No rice. ~636 kcal, ~35 g protein, ~94 g carbs, ~18 g fat, ~24 g fibre.
-        Dinner: tempeh bowl, weighed: 120 g dry red rice (~360 g cooked), 60 g tempeh + 100 g tofu (raw; pan-fried, baked, air-fried or steamed with 5 g oil, not deep-fried), 40 g shelled edamame, 150 g vegetables, 1 tbsp vegetarian sambal (no terasi); kecap manis optional (~50 kcal a tbsp). ~797 kcal, ~38 g protein, ~114 g carbs, ~24 g fat, ~12 g fibre. On sport days 160 g dry rice. Order of the two bowls is flexible.
+        Lunch (made fresh daily, weighed dry/raw): 2 rotis from 60 g whole-wheat atta (no ghee); light dal makhani from 50 g dry whole urad (or 40 g urad + 10 g rajma) with 80 g onion and tomato, 50 g of the tofu blended in instead of cream, and 1 tsp butter or ghee; sabzi of 150 g vegetables and the other 50 g tofu in 1 tsp oil. No rice. ~621 kcal, ~34 g protein, ~91 g carbs, ~18 g fat, ~24 g fibre.
+        Dinner: tempeh bowl, weighed: 120 g dry red rice (~360 g cooked), 60 g tempeh + 100 g tofu (raw; pan-fried, baked, air-fried or steamed with 5 g oil, not deep-fried), 40 g shelled edamame, 150 g vegetables, 30 g green chutney (no coconut), no sambal; kecap manis optional (~50 kcal a tbsp). ~793 kcal, ~38 g protein, ~115 g carbs, ~23 g fat, ~13 g fibre. On sport days 160 g dry rice. Order of the two bowls is flexible.
         Afternoon snack: 30 g makhana (fox nuts), plain or dry-roasted (~104 kcal, 23 g carbs, 4.4 g fibre) + 1 banana.
         Vegetables (150 g a bowl, about 1.5 cups cooked): any non-starchy ones: kangkung, bayam, sawi/caisim, buncis, broccoli, cauliflower, cabbage, carrot, labu siam, tomato, cucumber. Potato, corn and peas count as carbs, not vegetables.
         9 PM yoghurt bowl: 125 g plain yoghurt + 30 g rolled oats (for the Weet-Bix) + local fruit (Mon/Sun papaya, Tue guava, Wed pineapple, Thu dragon fruit, Fri orange, Sat mango).
         Supplements and sleep tea as in Singapore; no psyllium (the dal already brings the fibre). Each gym has its own lift history in the app (weights there are a fresh start). Other vegetarian protein there: kacang hijau and other beans, peanuts (count peanut sauce as fat), soy milk, eggs and paneer if the family eats them.
-        Day total ~2,410 kcal, ~125 g protein (his 2.2 g/kg target), ~55 g fat, ~379 g carbs, ~54 g fibre (high but fine for a vegetarian day: ramp up, drink water; red rice to white in the tempeh bowl takes ~4 g off). Tuned on 6 Dec: protein at target, everything else to carbs.
+        Day total ~2,390 kcal, ~125 g protein (his 2.2 g/kg target), ~54 g fat, ~377 g carbs, ~53 g fibre (high but fine for a vegetarian day: ramp up, drink water; red rice to white in the tempeh bowl takes ~4 g off). Tuned on 6 Dec: protein at target, everything else to carbs.
     """.trimIndent()
 
     private fun describeSg(): String = """
