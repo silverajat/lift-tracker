@@ -65,7 +65,9 @@ object Foods {
     // 5.2 / 5.2; mixed vegetables 35 / 2.4 / 7.2 / 0.4 / 3.3; oil 9 kcal and 1 g fat a gram.
     private fun g100(kcal: Double, p: Double, c: Double, f: Double, fib: Double = 0.0) = Macros(kcal, p, c, f, fib) * 0.01
     private fun homeBowl(riceG: Double) = listOf(
-        Part("rice", "Red rice, cooked", "g", riceG, g100(123.0, 2.74, 25.6, 0.97, 1.6)),
+        // weighed dry (USDA brown/red rice, raw: 367 kcal, 7.5 g protein, 76 g carbs, 3.2 g fat, 3.6 g fibre per 100 g);
+        // 120 g dry is about 360 g cooked
+        Part("rice", "Red rice, dry", "g", riceG, g100(367.0, 7.54, 76.25, 3.2, 3.6)),
         Part("tempeh", "Tempeh, raw", "g", 60.0, g100(192.0, 20.3, 7.64, 10.8)),
         Part("tofu", "Tofu (tahu), raw", "g", 100.0, g100(76.0, 8.08, 1.87, 4.78, 0.3)),
         Part("edamame", "Edamame, shelled", "g", 40.0, g100(121.0, 11.9, 8.91, 5.2, 5.2)),
@@ -82,8 +84,10 @@ object Foods {
     // there to swap in, at 0.
     private fun dalBowl() = listOf(
         Part("rice", "Rice, cooked", "g", 0.0, g100(130.0, 2.69, 28.2, 0.28, 0.4)),
-        Part("roti", "Roti", "roti", 2.0, g100(297.0, 9.8, 46.4, 7.5, 4.9) * 40.0),
-        Part("dal", "Dal, cooked", "g", 150.0, g100(116.0, 9.02, 20.1, 0.38, 7.9)),
+        // a roti = 30 g whole-wheat atta, no ghee (USDA whole-wheat flour: 340 / 13.2 / 72 / 2.5 / 10.7 per 100 g)
+        Part("roti", "Roti (30 g atta)", "roti", 2.0, g100(340.0, 13.2, 72.0, 2.5, 10.7) * 30.0),
+        // weighed dry: masoor/toor dal (USDA red lentils, raw: 358 / 23.9 / 63.1 / 2.2 / 10.8); 50 g dry is ~150 g cooked
+        Part("dal", "Dal, dry", "g", 50.0, g100(358.0, 23.9, 63.1, 2.17, 10.8)),
         Part("oil", "Oil (tadka)", "g", 5.0, Macros(9.0, 0.0, 0.0, 1.0)),
         Part("veg", "Sabzi vegetables", "g", 150.0, g100(35.0, 2.4, 7.2, 0.4, 3.3)),
         Part("sabzi_oil", "Oil (sabzi)", "g", 5.0, Macros(9.0, 0.0, 0.0, 1.0)),
@@ -101,8 +105,8 @@ object Foods {
 
     /** Things you weigh or measure, and their ingredients. */
     private val weighed: Map<String, List<Part>> = mapOf(
-        "home_bowl" to homeBowl(360.0),
-        "home_bowl_sport" to homeBowl(460.0),
+        "home_bowl" to homeBowl(120.0),
+        "home_bowl_sport" to homeBowl(160.0),
         "home_dal_bowl" to dalBowl(),
         "home_shake" to homeShake,
         // makhana (fox nuts), plain or dry-roasted: 347 kcal, 9.7 g protein, 76.9 g carbs, 0.1 g fat, 14.7 g fibre per 100 g (ICMR)
@@ -338,7 +342,7 @@ object MealPlan {
 
     /**
      * At home in Indonesia (vegetarian, cooking for yourself), from Dec 2026: Settings > Food. Same slots and about
-     * the same day: ~2,420 kcal, ~125 g protein, ~59 g fat, ~369 g carbs, ~53 g fibre.
+     * the same day: ~2,390 kcal, ~123 g protein, ~55 g fat, ~375 g carbs, ~47 g fibre.
      */
     @Volatile var home: Boolean = false
 
@@ -413,13 +417,13 @@ object MealPlan {
         NOW AT HOME IN INDONESIA (Dec 2026 holidays, with his parents): vegetarian, cooking his own meals. Same targets as below.
         Breakfast (pre-workout): 1 slice white bread, 20 g honey, 1 banana, caffeine pill 200 mg; fresh coconut water optional.
         Post-workout shake (one a day at home; a second only on a low-protein day): 32 g Optimum Nutrition Gold Standard whey (bought locally; official Tokopedia store) + 3 g creatine (post-workout) in 250 ml plain low-fat milk (full cream if that's all there is: +4 g fat a shake). Plain milk has ~3.3 g protein per 100 ml; flavoured/kids' boxed milk has less.
-        Lunch (made fresh daily): 2 whole-wheat rotis (no ghee; ~119 kcal each, +45 kcal each if brushed with ghee), 150 g cooked dal with a 5 g oil tadka, a sabzi of 150 g vegetables in 5 g oil, 100 g tofu (raw), 30 g green chutney (mint, coriander, chilli, lime, no coconut). No rice at lunch. ~645 kcal, ~34 g protein, ~82 g carbs, ~22 g fat, ~22 g fibre.
-        Dinner: tempeh bowl, weighed: 360 g cooked red rice, 60 g tempeh + 100 g tofu (raw; pan-fried, baked, air-fried or steamed with 5 g oil, not deep-fried), 40 g shelled edamame, 150 g vegetables, 1 tbsp vegetarian sambal (no terasi); kecap manis optional (~50 kcal a tbsp). ~799 kcal, ~39 g protein, ~115 g carbs, ~24 g fat, ~13 g fibre. On sport days 460 g rice. Order of the two bowls is flexible.
+        Lunch (made fresh daily, weighed dry/raw): 2 rotis from 60 g whole-wheat atta (no ghee; +45 kcal each if brushed with ghee); dal from 50 g dry masoor/toor dal with a 1 tsp (5 g) oil tadka; tofu sabzi: 100 g tofu + 150 g vegetables (onion and tomato count in the 150 g) in 1 tsp oil; 30 g green chutney (coriander, mint, chilli, lime, no coconut). No rice. ~617 kcal, ~32 g protein, ~90 g carbs, ~18 g fat, ~18 g fibre.
+        Dinner: tempeh bowl, weighed: 120 g dry red rice (~360 g cooked), 60 g tempeh + 100 g tofu (raw; pan-fried, baked, air-fried or steamed with 5 g oil, not deep-fried), 40 g shelled edamame, 150 g vegetables, 1 tbsp vegetarian sambal (no terasi); kecap manis optional (~50 kcal a tbsp). ~797 kcal, ~38 g protein, ~114 g carbs, ~24 g fat, ~12 g fibre. On sport days 160 g dry rice. Order of the two bowls is flexible.
         Afternoon snack: 30 g makhana (fox nuts), plain or dry-roasted (~104 kcal, 23 g carbs, 4.4 g fibre) + 1 banana.
         Vegetables (150 g a bowl, about 1.5 cups cooked): any non-starchy ones: kangkung, bayam, sawi/caisim, buncis, broccoli, cauliflower, cabbage, carrot, labu siam, tomato, cucumber. Potato, corn and peas count as carbs, not vegetables.
         9 PM yoghurt bowl: 125 g plain yoghurt + 30 g rolled oats (for the Weet-Bix) + local fruit (Mon/Sun papaya, Tue guava, Wed pineapple, Thu dragon fruit, Fri orange, Sat mango).
         Supplements and sleep tea as in Singapore; no psyllium (the dal already brings the fibre). Each gym has its own lift history in the app (weights there are a fresh start). Other vegetarian protein there: kacang hijau and other beans, peanuts (count peanut sauce as fat), soy milk, eggs and paneer if the family eats them.
-        Day total ~2,420 kcal, ~125 g protein (his 2.2 g/kg target), ~59 g fat, ~369 g carbs, ~53 g fibre (high but fine for a vegetarian day: ramp up, drink water; red rice to white in the tempeh bowl takes ~4 g off). Tuned on 6 Dec: protein at target, everything else to carbs.
+        Day total ~2,390 kcal, ~123 g protein (his 2.2 g/kg target), ~55 g fat, ~375 g carbs, ~47 g fibre (high but fine for a vegetarian day: ramp up, drink water; red rice to white in the tempeh bowl takes ~4 g off). Tuned on 6 Dec: protein at target, everything else to carbs.
     """.trimIndent()
 
     private fun describeSg(): String = """
