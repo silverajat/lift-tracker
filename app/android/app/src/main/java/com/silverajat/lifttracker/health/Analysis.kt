@@ -656,7 +656,7 @@ object Analysis {
             head += "Body: ${b.state.label.lowercase()}" + (b.reasons.firstOrNull()?.let { r -> " (${r.title.lowercase()}: ${r.evidence.take(3).joinToString("; ")})" } ?: "") + "."
         }
 
-        return Result(out, todayDay, exerciseTrends(sessions, today, zone).sortedByDescending { it.changePct ?: -999.0 },
+        return Result(out, todayDay, exerciseTrends(sessions.filter { it.gym == com.silverajat.lifttracker.data.Place.gym }, today, zone).sortedByDescending { it.changePct ?: -999.0 },
             groupSets, nutrition, weight, effects, energy, goalKgPerWeek, head, body)
     }
 }

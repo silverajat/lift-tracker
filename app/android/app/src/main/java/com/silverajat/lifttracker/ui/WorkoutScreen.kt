@@ -168,7 +168,7 @@ fun WorkoutScreen(vm: AppViewModel, day: Day, onShare: (Session) -> Unit) {
             items(Routines.forDay(day), key = { it.id }) { ex ->
                 ExerciseCard(
                     vm = vm, ex = ex,
-                    plan = remember(history, current?.id, ex.id) { vm.lastTime(ex) },
+                    plan = remember(history, current?.id, ex.id, vm.gym.collectAsStateWithLifecycle().value) { vm.lastTime(ex) },
                     done = sets.filter { it.exerciseId == ex.id },
                     extraRows = extra[ex.id] ?: 0,
                     active = active,
@@ -291,9 +291,10 @@ private fun ExerciseCard(
     // BEST column: the most reps you've done at a row's weight (and add-ons), working sets against working sets
     // and warm-ups against warm-ups, from earlier sessions (not today's).
     val history by vm.history.collectAsStateWithLifecycle()
+    val gym by vm.gym.collectAsStateWithLifecycle()
     val sessionId = vm.session.collectAsStateWithLifecycle().value?.id
-    val bests = remember(history, ex.id, sessionId) {
-        history.filter { it.id != sessionId }.flatMap { it.sets }.filter { it.exerciseId == ex.id && it.reps > 0 }
+    val bests = remember(history, ex.id, sessionId, gym) {
+        history.filter { it.id != sessionId && it.gym == gym }.flatMap { it.sets }.filter { it.exerciseId == ex.id && it.reps > 0 }
             .groupBy { Triple(Math.round(it.weight * 100), it.addons, it.warmup) }
             .mapValues { (_, v) -> v.maxOf { it.reps } }
     }

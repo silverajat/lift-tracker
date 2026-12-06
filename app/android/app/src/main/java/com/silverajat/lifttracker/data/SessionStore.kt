@@ -36,6 +36,7 @@ data class Session(
     val startMs: Long,
     val endMs: Long?,
     val sets: List<SetLog>,
+    val gym: String = Place.SG,    // which gym: each keeps its own lift history (data/Place.kt)
 )
 
 /**
@@ -83,6 +84,7 @@ class SessionStore(context: Context) {
         put("day", s.day.name)
         put("startMs", s.startMs)
         put("endMs", s.endMs ?: JSONObject.NULL)
+        put("gym", s.gym)
         put("sets", JSONArray().apply {
             s.sets.forEach { l ->
                 put(JSONObject().apply {
@@ -143,6 +145,7 @@ class SessionStore(context: Context) {
             startMs = o.getLong("startMs"),
             endMs = if (o.isNull("endMs")) null else o.getLong("endMs"),
             sets = sets,
+            gym = o.optString("gym", Place.SG),
         )
     }
 }

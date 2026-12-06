@@ -58,7 +58,8 @@ private val longDate = SimpleDateFormat("EEE d MMM yyyy, H:mm", Locale.getDefaul
 fun ExerciseScreen(vm: AppViewModel, exerciseId: Int) {
     val ex = remember(exerciseId) { Routines.byId(exerciseId) }
     val history by vm.history.collectAsStateWithLifecycle()
-    val sessions = remember(history, exerciseId) { vm.sessionsWith(exerciseId) }
+    val gym by vm.gym.collectAsStateWithLifecycle()
+    val sessions = remember(history, exerciseId, gym) { vm.sessionsWith(exerciseId) }
     val model by vm.model.collectAsStateWithLifecycle()
     val training by vm.training.collectAsStateWithLifecycle()
     var tab by remember { mutableStateOf(0) }

@@ -52,11 +52,12 @@ class HubViewModel(app: Application) : AndroidViewModel(app) {
     private val chatStore = ChatStore(app.filesDir)
     private val sessions = SessionStore(app)
     private val prefs = app.getSharedPreferences("hub", Context.MODE_PRIVATE)
-    private val _planHome = MutableStateFlow(prefs.getBoolean("plan_home", false).also { com.silverajat.lifttracker.meals.MealPlan.home = it })
+    private val _planHome = MutableStateFlow(prefs.getBoolean("plan_home", false).also { com.silverajat.lifttracker.meals.MealPlan.home = it; com.silverajat.lifttracker.data.Place.gym = if (it) "home" else "sg" })
     /** Meal plan: at home in Indonesia (vegetarian) instead of Singapore. */
     val planHome: StateFlow<Boolean> = _planHome
     fun setPlanHome(on: Boolean) {
         com.silverajat.lifttracker.meals.MealPlan.home = on
+        com.silverajat.lifttracker.data.Place.gym = if (on) "home" else "sg"
         prefs.edit().putBoolean("plan_home", on).apply()
         _planHome.value = on
     }

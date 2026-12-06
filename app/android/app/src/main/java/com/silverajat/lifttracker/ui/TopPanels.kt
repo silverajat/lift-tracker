@@ -103,8 +103,8 @@ fun SettingsScreen(hub: HubViewModel, vm: com.silverajat.lifttracker.AppViewMode
         }
         item {
             val home by hub.planHome.collectAsStateWithLifecycle()
-            Group("Food") {
-                Toggle("At home in Indonesia", if (home) "Vegetarian plan: home bowls, two shakes, makhana" else "Singapore plan: hawker mains", home) { hub.setPlanHome(it) }
+            Group("Where I am") {
+                Toggle("At home in Indonesia", if (home) "Vegetarian meal plan, and the home gym's own lift history" else "Singapore meal plan and gym", home) { hub.setPlanHome(it) }
             }
         }
         item {

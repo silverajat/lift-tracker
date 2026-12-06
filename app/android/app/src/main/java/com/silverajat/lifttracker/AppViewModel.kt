@@ -93,6 +93,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }.all())
     val history: StateFlow<List<Session>> = _history
 
+    // Which gym you're at (Settings > At home in Indonesia): weights, bests, ROM and lift charts use that gym's
+    // sessions only; counting and everything else see them all.
+    private val hubPrefs = app.getSharedPreferences("hub", Context.MODE_PRIVATE)
+    private fun gymFromPrefs() = if (hubPrefs.getBoolean("plan_home", false)) com.silverajat.lifttracker.data.Place.HOME else com.silverajat.lifttracker.data.Place.SG
+    private val _gym = MutableStateFlow(gymFromPrefs().also { com.silverajat.lifttracker.data.Place.gym = it })
+    val gym: StateFlow<String> = _gym
+    private val gymListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key == "plan_home") gymFromPrefs().let { com.silverajat.lifttracker.data.Place.gym = it; _gym.value = it }
+    }.also { hubPrefs.registerOnSharedPreferenceChangeListener(it) }
+    /** This gym's sessions. */
+    private fun liftHistory(): List<Session> = _history.value.filter { it.gym == _gym.value }
+
     private val _session = MutableStateFlow<Session?>(null)
     val session: StateFlow<Session?> = _session
 
@@ -272,7 +284,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** What you did last time (app history first, then the routine's numbers). */
     fun lastTime(ex: Exercise): List<PlanSet> {
         val current = _session.value?.id
-        val past = _history.value.firstOrNull { s ->
+        val past = liftHistory().firstOrNull { s ->
             s.id != current && s.sets.any { it.exerciseId == ex.id }
         }
         return past?.sets?.filter { it.exerciseId == ex.id }
@@ -283,7 +295,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun lastTimeDate(ex: Exercise): Long? {
         val current = _session.value?.id
-        return _history.value.firstOrNull { s ->
+        return liftHistory().firstOrNull { s ->
             s.id != current && s.sets.any { it.exerciseId == ex.id }
         }?.startMs
     }
@@ -353,7 +365,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Every logged set of an exercise, this workout included. */
     private fun allSets(exerciseId: Int): List<SetLog> {
         val cur = _session.value
-        val past = _history.value.filter { it.id != cur?.id }.flatMap { it.sets }
+        val past = liftHistory().filter { it.id != cur?.id }.flatMap { it.sets }
         return (past + (cur?.sets ?: emptyList())).filter { it.exerciseId == exerciseId }
     }
 
@@ -368,7 +380,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Every finished session, oldest first (for charts and the history tab). */
     fun sessionsWith(exerciseId: Int): List<Session> =
-        _history.value.filter { s -> s.sets.any { it.exerciseId == exerciseId } }.sortedBy { it.startMs }
+        liftHistory().filter { s -> s.sets.any { it.exerciseId == exerciseId } }.sortedBy { it.startMs }
 
     // ---- the set flow ------------------------------------------------------------
 
@@ -481,7 +493,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (_phase.value != Phase.READY) return
         val now = System.currentTimeMillis()
         val session = _session.value?.takeIf { it.day == ex.day }
-            ?: Session(id = now / 1000, day = ex.day, startMs = now, endMs = null, sets = emptyList())
+            ?: Session(id = now / 1000, day = ex.day, startMs = now, endMs = null, sets = emptyList(), gym = _gym.value)
                 .also { _session.value = it; saveSession(it) }
         val set = ActiveSet(
             exerciseId = ex.id,
@@ -799,7 +811,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         _history.value = store.all()
         if (done.sets.isNotEmpty()) {
             val app = getApplication<Application>()
-            val hist = _history.value
+            val hist = liftHistory()
             viewModelScope.launch(Dispatchers.Default) {
                 runCatching {
                     com.silverajat.lifttracker.insights.InsightEngine.post(app,
