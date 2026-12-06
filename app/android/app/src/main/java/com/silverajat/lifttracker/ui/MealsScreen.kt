@@ -250,6 +250,7 @@ private fun short(f: Food): String = when (f.id) {
     "mixed_rice" -> "Mixed rice"
     "mixed_rice_red" -> "Mixed rice (red)"
     "coconut_water" -> "Coconut water"
+    "coconut_fresh" -> "Coconut water"
     "bread" -> "Bread"
     "honey20", "honey10", "honey15" -> "Honey"
     "caffeine" -> "Caffeine"

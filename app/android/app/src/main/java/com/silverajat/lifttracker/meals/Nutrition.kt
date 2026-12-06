@@ -128,6 +128,9 @@ object Foods {
             Part("soy", "NutriSoy no sugar", "ml", 100.0, Macros(0.40, 0.043, 0.012, 0.020, 0.013)),
         ),
         "coconut_water" to one("ml", "Coconut water", "ml", 250.0, Macros(55.0, 0.5, 13.0, 0.0)),
+        // fresh young coconut (USDA coconut water: 19 kcal, 0.7 g protein, 3.7 g carbs, 0.2 g fat, 1.1 g fibre per 100 g);
+        // it varies with the coconut, roughly 40-60 kcal a glass
+        "coconut_fresh" to one("ml", "Fresh coconut water", "ml", 250.0, Macros(47.5, 1.8, 9.3, 0.5, 2.75)),
         "honey20" to one("g", "Honey", "g", 20.0, Macros(66.0, 0.1, 17.8, 0.0)),
         "honey10" to one("g", "Honey", "g", 10.0, Macros(33.0, 0.0, 8.9, 0.0)),
         // afternoon slice since 6 Dec (in place of 25 g black cherry spread: same carbs)
@@ -177,6 +180,7 @@ object Foods {
 
     private val base: List<Food> = listOf(
         Food("coconut_water", "UFC Refresh coconut water, 250 ml", Macros(55.0, 0.5, 13.0, 0.0)),
+        Food("coconut_fresh", "Fresh young coconut water, 250 ml", Macros(47.5, 1.8, 9.3, 0.5, 2.75), "USDA"),
         Food("bread", "FairPrice Enriched White Bread, 1 slice", Macros(85.0, 3.5, 15.9, 0.8, 1.05), "label"),
         Food("honey20", "Honey, 20 g", Macros(66.0, 0.1, 17.8, 0.0)),
         Food("honey10", "Honey, 10 g", Macros(33.0, 0.0, 8.9, 0.0)),
@@ -343,7 +347,7 @@ object MealPlan {
 
     /**
      * At home in Indonesia (vegetarian, cooking for yourself), from Dec 2026: Settings > Food. Same slots and about
-     * the same day: ~2,390 kcal, ~125 g protein, ~54 g fat, ~377 g carbs, ~53 g fibre.
+     * the same day: ~2,330 kcal, ~126 g protein, ~54 g fat, ~360 g carbs, ~53 g fibre.
      */
     @Volatile var home: Boolean = false
 
@@ -360,7 +364,7 @@ object MealPlan {
     private fun homeDay(date: LocalDate): List<PlannedItem> {
         val (lunch, dinner) = mains(date.dayOfWeek, SportDays.has(date))
         return buildList {
-            add(PlannedItem(Slot.BREAKFAST, Foods.get("coconut_water"), optional = true))
+            add(PlannedItem(Slot.BREAKFAST, Foods.get("coconut_fresh")))
             add(PlannedItem(Slot.BREAKFAST, Foods.get("bread")))
             add(PlannedItem(Slot.BREAKFAST, Foods.get("honey20")))
             add(PlannedItem(Slot.BREAKFAST, Foods.get("banana")))
@@ -368,8 +372,7 @@ object MealPlan {
             add(PlannedItem(Slot.POST_WORKOUT, Foods.get("home_shake")))
             add(PlannedItem(Slot.LUNCH, lunch))
             add(PlannedItem(Slot.SNACK, Foods.get("makhana")))
-            // one shake a day at home: protein ~125 g (the 2.2 g/kg target), the room goes to carbs (6 Dec)
-            add(PlannedItem(Slot.SNACK, Foods.get("banana")))
+            // one shake a day at home: protein ~125 g (the 2.2 g/kg target); no afternoon banana, coconut water instead (6 Dec)
             add(PlannedItem(Slot.DINNER, dinner))
             add(PlannedItem(Slot.YOGHURT, Foods.get("yoghurt_plain")))
             add(PlannedItem(Slot.YOGHURT, Foods.get("oats")))
@@ -416,15 +419,15 @@ object MealPlan {
 
     private fun describeHome(): String = """
         NOW AT HOME IN INDONESIA (Dec 2026 holidays, with his parents): vegetarian, cooking his own meals. Same targets as below.
-        Breakfast (pre-workout): 1 slice white bread, 20 g honey, 1 banana, caffeine pill 200 mg; fresh coconut water optional.
+        Breakfast (pre-workout): 1 slice white bread, 20 g honey, 1 banana, caffeine pill 200 mg, 250 ml fresh coconut water.
         Post-workout shake (one a day at home; a second only on a low-protein day): 32 g Optimum Nutrition Gold Standard whey (bought locally; official Tokopedia store) + 3 g creatine (post-workout) in 250 ml plain low-fat milk (full cream if that's all there is: +4 g fat a shake). Plain milk has ~3.3 g protein per 100 ml; flavoured/kids' boxed milk has less.
         Lunch (made fresh daily, weighed dry/raw): 2 rotis from 60 g whole-wheat atta (no ghee); light dal makhani from 50 g dry whole urad (or 40 g urad + 10 g rajma) with 80 g onion and tomato, 50 g of the tofu blended in instead of cream, and 1 tsp butter or ghee; sabzi of 150 g vegetables and the other 50 g tofu in 1 tsp oil. No rice. ~621 kcal, ~34 g protein, ~91 g carbs, ~18 g fat, ~24 g fibre.
         Dinner: tempeh bowl, weighed: 120 g dry red rice (~360 g cooked), 60 g tempeh + 100 g tofu (raw; pan-fried, baked, air-fried or steamed with 5 g oil, not deep-fried), 40 g shelled edamame, 150 g vegetables, 30 g green chutney (no coconut), no sambal; kecap manis optional (~50 kcal a tbsp). ~793 kcal, ~38 g protein, ~115 g carbs, ~23 g fat, ~13 g fibre. On sport days 160 g dry rice. Order of the two bowls is flexible.
-        Afternoon snack: 30 g makhana (fox nuts), plain or dry-roasted (~104 kcal, 23 g carbs, 4.4 g fibre) + 1 banana.
+        Afternoon snack: 30 g makhana (fox nuts), plain or dry-roasted (~104 kcal, 23 g carbs, 4.4 g fibre). No banana.
         Vegetables (150 g a bowl, about 1.5 cups cooked): any non-starchy ones: kangkung, bayam, sawi/caisim, buncis, broccoli, cauliflower, cabbage, carrot, labu siam, tomato, cucumber. Potato, corn and peas count as carbs, not vegetables.
         9 PM yoghurt bowl: 125 g plain yoghurt + 30 g rolled oats (for the Weet-Bix) + local fruit (Mon/Sun papaya, Tue guava, Wed pineapple, Thu dragon fruit, Fri orange, Sat mango).
         Supplements and sleep tea as in Singapore; no psyllium (the dal already brings the fibre). Each gym has its own lift history in the app (weights there are a fresh start). Other vegetarian protein there: kacang hijau and other beans, peanuts (count peanut sauce as fat), soy milk, eggs and paneer if the family eats them.
-        Day total ~2,390 kcal, ~125 g protein (his 2.2 g/kg target), ~54 g fat, ~377 g carbs, ~53 g fibre (high but fine for a vegetarian day: ramp up, drink water; red rice to white in the tempeh bowl takes ~4 g off). Tuned on 6 Dec: protein at target, everything else to carbs.
+        Day total ~2,330 kcal, ~126 g protein (his 2.2 g/kg target), ~54 g fat, ~360 g carbs, ~53 g fibre (high but fine for a vegetarian day: ramp up, drink water; red rice to white in the tempeh bowl takes ~4 g off). Tuned on 6 Dec: protein at target, everything else to carbs.
     """.trimIndent()
 
     private fun describeSg(): String = """
