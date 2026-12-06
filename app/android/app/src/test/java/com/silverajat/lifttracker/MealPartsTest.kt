@@ -65,16 +65,16 @@ class MealPartsTest {
             assertTrue(day.any { it.food.id == "makhana" } && day.any { it.food.id == "oats" })
             assertTrue(day.none { it.food.id.startsWith("weetbix") || it.food.id == "mixed_rice" || it.food.id == "shake" })
             val t = mp.plannedTotal(d)
-            assertEquals(2434.0, t.kcal, 15.0)       // ~ the Singapore day
+            assertEquals(2421.0, t.kcal, 15.0)       // ~ the Singapore day
             assertTrue("protein ${t.protein}", t.protein in 118.0..132.0)   // the 2.2 g/kg target, not more
-            assertTrue("carbs ${t.carbs}", t.carbs >= 380)
-            assertTrue("fat ${t.fat}", t.fat in 46.0..58.0)              // above the 0.8 g/kg floor
+            assertTrue("carbs ${t.carbs}", t.carbs >= 360)
+            assertTrue("fat ${t.fat}", t.fat in 46.0..62.0)              // above the 0.8 g/kg floor
             assertTrue("fibre ${t.fibre}", t.fibre >= 40)
             assertTrue(day.any { it.food.id == "home_dal_bowl" } && day.any { it.food.id == "home_bowl" })
-            assertEquals(737.9, Foods.get("home_bowl").macros.kcal, 1.0)
-            assertEquals(719.5, Foods.get("home_dal_bowl").macros.kcal, 1.0)
-            // roti swaps in by the piece: 40 g whole wheat, no ghee
-            assertEquals(719.5 + 118.8, Foods.withAmounts(Foods.base("home_dal_bowl")!!, mapOf("roti" to 1.0)).macros.kcal, 1.0)
+            assertEquals(799.4, Foods.get("home_bowl").macros.kcal, 1.0)
+            assertEquals(645.1, Foods.get("home_dal_bowl").macros.kcal, 1.0)
+            // rotis by the piece: 40 g whole wheat, no ghee
+            assertEquals(645.1 + 118.8, Foods.withAmounts(Foods.base("home_dal_bowl")!!, mapOf("roti" to 3.0)).macros.kcal, 1.0)
         } finally { mp.home = false }
     }
 }

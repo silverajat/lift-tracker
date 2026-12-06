@@ -258,7 +258,7 @@ private fun short(f: Food): String = when (f.id) {
     "jam" -> "Black cherry spread"
     "sleep_tea" -> "Sleep tea"
     "home_bowl", "home_bowl_sport" -> "Tempeh bowl"
-    "home_dal_bowl" -> "Dal-rice plate"
+    "home_dal_bowl" -> "Lunch plate"
     "home_shake" -> "Shake"
     "makhana" -> "Makhana"
     "oats" -> "Oats"
