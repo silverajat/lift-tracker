@@ -6,11 +6,13 @@ The app shows results, not methods. This file holds the explanations that used t
 
 Each morning, compared with your last 30 days (needs 5+ days of data).
 
+Only last night counts: HRV and breathing rate recorded up to an hour after you wake, and resting heart rate as the lowest 10-minute average while you slept. The Fitbit's own daily resting heart rate keeps being revised through the day, which used to move the score after you'd woken up (49 in the morning, 58 by the evening). Its daily figure is still used until 5 nights of the sleeping one are in. The score can still change in the morning while last night's data is syncing.
+
 | Part | Weight | How it counts |
 |---|---|---|
 | HRV last night (ln RMSSD) | 35% | Near your normal or a little above is good. Far off in either direction counts against you: a big drop means stress, illness, alcohol or hard training; a big spike (2–3× normal) is also a warning, often heavy load or a bad reading. |
 | HRV, past 7 days (average) | 15% | Same shape, compared with the same normal. One odd night can't carry the score. |
-| Resting heart rate | 25% | Lower than normal helps a little (capped); higher hurts, up to 2.5 "usual spreads". A rise of 3+ bpm often means stress, illness, alcohol or a late meal. |
+| Resting heart rate (asleep) | 25% | Lower than normal helps a little (capped); higher hurts, up to 2.5 "usual spreads". A rise of 3+ bpm often means stress, illness, alcohol or a late meal. |
 | Sleep, last 4 nights | 20% | 0.6 × last night + 0.4 × the three before, as % of what you needed; 85% is neutral. |
 | Breathing rate | 5% | A rise of 1+ breath a minute can be an early sign of getting sick. A drop doesn't add anything. |
 

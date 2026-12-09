@@ -64,6 +64,7 @@ class HealthCache(root: File) {
             JSONObject().put("s", w.start.ms()).put("e", w.end.ms()).put("type", w.type).put("title", w.title ?: "")
                 .apply { w.avgHr?.let { put("avg", it) }; w.maxHr?.let { put("max", it) }; w.trimp?.let { put("trimp", it) }; w.distanceKm?.let { put("km", it) } }
         }))
+        d.nightHr?.let { put("nhr", it) }
         d.load?.let { l -> put("load", JSONObject().put("t", l.trimp).put("m", l.moderateMin).put("v", l.vigorousMin).put("n", l.samples).put("z", JSONArray(l.zones))) }
     }
 
@@ -90,7 +91,7 @@ class HealthCache(root: File) {
             date = LocalDate.parse(o.getString("date")), steps = if (o.has("steps")) o.getLong("steps") else null,
             kcalTotal = dbl("kcal"), kcalActive = dbl("kcalA"), restingHr = int("rhr"), hrvMs = dbl("hrv"), spo2 = dbl("spo2"),
             respRate = dbl("resp"), sleep = sleep, workouts = workouts, load = load,
-            skinTempC = dbl("temp"), vo2max = dbl("vo2"),
+            skinTempC = dbl("temp"), vo2max = dbl("vo2"), nightHr = int("nhr"),
         )
     }
 }

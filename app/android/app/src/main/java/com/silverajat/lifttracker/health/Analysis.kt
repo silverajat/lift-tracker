@@ -356,12 +356,17 @@ object Analysis {
                 contrib += Contributor("HRV, past week", "${exp(week.average()).roundToInt()} ms", word(zw, "higher", "lower"), if (abs(zw) < 1) null else ew > 0)
             }
         }
-        val rhrBase = base(past.mapNotNull { it.restingHr?.toDouble() }, floor = 2.0)
-        if (d.restingHr != null && rhrBase != null) {
-            val z = (rhrBase.mean - d.restingHr) / rhrBase.sd
+        // resting HR from last night's sleep: the Fitbit's own daily figure keeps being revised through the day,
+        // which moved the score after you'd woken up. Its daily figure is the fallback until 5 nights are in.
+        val nightPast = past.mapNotNull { it.nightHr?.toDouble() }
+        val useNight = d.nightHr != null && nightPast.size >= 5
+        val rhrToday = if (useNight) d.nightHr else d.restingHr
+        val rhrBase = base(if (useNight) nightPast else past.mapNotNull { it.restingHr?.toDouble() }, floor = 2.0)
+        if (rhrToday != null && rhrBase != null) {
+            val z = (rhrBase.mean - rhrToday) / rhrBase.sd
             val e = z.coerceIn(-2.5, 1.0)   // lower than usual helps a little; higher hurts a lot
             parts += e to 0.25
-            contrib += Contributor("Resting HR", "${d.restingHr} bpm", "normal ${rhrBase.mean.roundToInt()} · ${word(-z, "higher", "lower")}", if (abs(z) < 1) null else e > 0)
+            contrib += Contributor(if (useNight) "Resting HR, asleep" else "Resting HR", "$rhrToday bpm", "normal ${rhrBase.mean.roundToInt()} · ${word(-z, "higher", "lower")}", if (abs(z) < 1) null else e > 0)
         }
         if (sleepPerf != null) {
             // last night counts most, the three before it too (one bad night matters less than a run of them)

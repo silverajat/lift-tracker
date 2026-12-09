@@ -38,6 +38,7 @@ data class HealthDay(
     val load: Load?,                   // from this day's heart rate
     val skinTempC: Double? = null,     // overnight skin temperature, as the change from the watch's own baseline (°C)
     val vo2max: Double? = null,        // cardio fitness, ml/kg/min
+    val nightHr: Int? = null,          // lowest 10-minute average heart rate during last night's sleep
 )
 
 /** Training load from heart rate (see Scores.load). */

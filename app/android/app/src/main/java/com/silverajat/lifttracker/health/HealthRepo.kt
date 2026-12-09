@@ -1,5 +1,6 @@
 package com.silverajat.lifttracker.health
 
+import kotlin.math.roundToInt
 import android.content.Context
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.permission.HealthPermission
@@ -119,7 +120,7 @@ class HealthRepo(private val context: Context) {
 
         val hrv = if (has(HeartRateVariabilityRmssdRecord::class)) runCatching {
             readAll(HeartRateVariabilityRmssdRecord::class, start, end).groupBy { dayOf(it.time) }
-                .mapValues { (_, v) -> v.map { it.heartRateVariabilityMillis }.average() }
+                .mapValues { (_, v) -> v.map { it.time to it.heartRateVariabilityMillis } }
         }.getOrDefault(emptyMap()) else emptyMap()
 
         val spo2 = if (has(OxygenSaturationRecord::class)) runCatching {
@@ -129,7 +130,7 @@ class HealthRepo(private val context: Context) {
 
         val resp = if (has(RespiratoryRateRecord::class)) runCatching {
             readAll(RespiratoryRateRecord::class, start, end).groupBy { dayOf(it.time) }
-                .mapValues { (_, v) -> v.map { it.rate }.average() }
+                .mapValues { (_, v) -> v.map { it.time to it.rate } }
         }.getOrDefault(emptyMap()) else emptyMap()
 
         // skin temperature: the night's average change from the watch's own baseline, on the day you wake up
@@ -182,12 +183,38 @@ class HealthRepo(private val context: Context) {
             HealthDay(
                 date = d, steps = steps[d], kcalTotal = kcalTotal[d], kcalActive = kcalActive[d],
                 // if the Fitbit doesn't share resting HR, work it out from last night's heart rate
-                restingHr = rhr[d] ?: restingFromHr(hr[d].orEmpty() + hr[d.minusDays(1)].orEmpty(), sleep[d]), hrvMs = hrv[d], spo2 = spo2[d], respRate = resp[d], sleep = sleep[d],
+                restingHr = rhr[d] ?: restingFromHr(hr[d].orEmpty() + hr[d.minusDays(1)].orEmpty(), sleep[d]),
+                // recovery is about last night, so only last night's readings count: anything recorded during the
+                // day (or a resting HR the Fitbit revises as the day goes on) would move the score after waking
+                hrvMs = night(hrv[d], sleep[d]), spo2 = spo2[d], respRate = night(resp[d], sleep[d]), sleep = sleep[d],
+                nightHr = sleep[d]?.let { lowestInSleep(hr[d].orEmpty() + hr[d.minusDays(1)].orEmpty(), it) },
                 workouts = workouts[d] ?: emptyList(),
                 load = hr[d]?.let { Scores.load(it, rhr[d], hrMax) },
                 skinTempC = skin[d], vo2max = vo2[d],
             )
         }.toList()
+    }
+
+    /** Readings up to an hour after waking (all of the day's, if none are). */
+    private fun night(v: List<Pair<Instant, Double>>?, s: SleepSummary?): Double? {
+        if (v.isNullOrEmpty()) return null
+        val n = s?.let { v.filter { (t, _) -> !t.isAfter(it.end.plus(Duration.ofHours(1))) } }.orEmpty()
+        return (n.ifEmpty { v }).map { it.second }.average()
+    }
+
+    /** Lowest 10-minute average heart rate during this sleep only; null without enough readings. */
+    private fun lowestInSleep(samples: List<HrSample>, s: SleepSummary): Int? {
+        val use = samples.filter { it.time >= s.start && it.time <= s.end }.sortedBy { it.time }
+        if (use.size < 20) return null
+        var best = Double.MAX_VALUE
+        var j = 0
+        var sum = 0.0
+        for (i in use.indices) {
+            sum += use[i].bpm
+            while (use[i].time.epochSecond - use[j].time.epochSecond > 600) { sum -= use[j].bpm; j++ }
+            if (i - j + 1 >= 5) best = minOf(best, sum / (i - j + 1))
+        }
+        return if (best == Double.MAX_VALUE) null else best.roundToInt()
     }
 
     /** Lowest 10-minute average heart rate while asleep (or all day, without sleep data). */
