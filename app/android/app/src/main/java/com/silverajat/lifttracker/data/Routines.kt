@@ -68,10 +68,17 @@ object Routines {
             listOf(s(11.25, 12)), step = 1.25),
         Exercise(10, Day.UPPER, "Hammer curl", "Cable",
             listOf(s(60.0, 12))),
-        Exercise(11, Day.UPPER, "Overhead tricep extension", "",
-            listOf(s(45.0, 12))),
+        // 13 replaced 11 (two-handed overhead extension) on 9 Dec 2026
+        Exercise(13, Day.UPPER, "Single-arm overhead extension", "",
+            listOf(s(11.25, 12)), step = 1.25),
         Exercise(12, Day.UPPER, "Preacher curl", "Single-arm",
             listOf(s(32.0, 8))),
+    )
+
+    /** No longer in a day's routine, but still in old sessions' history. */
+    val retired = listOf(
+        Exercise(11, Day.UPPER, "Overhead tricep extension", "",
+            listOf(s(45.0, 12))),
     )
 
     val lower = listOf(
@@ -98,11 +105,11 @@ object Routines {
     // Rest: 3 min after the big lifts (incline bench, lat pulldown), 90 s
     // after the last four arm moves, 2 min after everything else.
     private val big = setOf(1, 4, 21, 22)          // 3 min: heavy compounds (lower: leg press, RDL)
-    private val arms = setOf(9, 10, 11, 12, 25, 28) // 1:30: arms, woodchoppers, calf raises
+    private val arms = setOf(9, 10, 11, 12, 13, 25, 28) // 1:30: arms, woodchoppers, calf raises
 
     // Done one arm at a time, left arm first. The pod is on the right wrist,
     // so it counts the right arm's reps (you match them on the left).
-    private val oneArm = setOf(5, 9, 12, 25, 28)   // 28: single-leg calf raise, one side at a time
+    private val oneArm = setOf(5, 9, 12, 13, 25, 28)   // 28: single-leg calf raise, one side at a time
     // pod arm done first: woodchoppers (left side with the pod, then right without)
     private val podSideFirst = setOf(25)
     fun podSideFirst(exerciseId: Int) = exerciseId in podSideFirst
@@ -117,7 +124,7 @@ object Routines {
     private val groups = mapOf(
         1 to Group.CHEST, 2 to Group.BACK, 3 to Group.SHOULDERS, 4 to Group.BACK,
         5 to Group.SHOULDERS, 6 to Group.SHOULDERS, 7 to Group.CHEST, 8 to Group.BACK,
-        9 to Group.ARMS, 10 to Group.ARMS, 11 to Group.ARMS, 12 to Group.ARMS,
+        9 to Group.ARMS, 10 to Group.ARMS, 11 to Group.ARMS, 12 to Group.ARMS, 13 to Group.ARMS,
         21 to Group.LEGS, 22 to Group.LEGS, 23 to Group.CORE, 24 to Group.CORE,
         25 to Group.CORE, 26 to Group.LEGS, 27 to Group.LEGS, 28 to Group.LEGS, 29 to Group.BACK,
     )
@@ -135,5 +142,5 @@ object Routines {
     fun group(ex: Exercise) = groups[ex.id] ?: Group.CORE
 
     fun forDay(day: Day) = if (day == Day.UPPER) upper else lower
-    fun byId(id: Int) = (upper + lower).first { it.id == id }
+    fun byId(id: Int) = (upper + lower + retired).first { it.id == id }
 }

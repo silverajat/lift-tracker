@@ -30,7 +30,7 @@ EXERCISES = {
     1: "Incline bench (3D Smith)", 2: "Upper back row", 3: "Overhead press (3D Smith)",
     4: "Lat pulldown", 5: "Lateral raises", 6: "Reverse pec dec", 7: "Pec dec",
     8: "Rows machine", 9: "Tricep extension (single-arm cable)", 10: "Hammer curl (cable)",
-    11: "Overhead tricep extension", 12: "Preacher curl (single-arm)",
+    11: "Overhead tricep extension", 12: "Preacher curl (single-arm)", 13: "Single-arm overhead extension",
     21: "Leg press", 22: "Romanian deadlift", 23: "Ab crunch machine",
     24: "Reverse ab crunches", 25: "Cable woodchoppers", 26: "Leg extension",
     27: "Leg curl", 28: "Single-leg calf raise", 29: "Back extension",
