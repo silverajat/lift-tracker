@@ -35,8 +35,8 @@ class HubTest {
         com.silverajat.lifttracker.meals.SportDays.set(emptySet())
         assertEquals("blueberries", MealPlan.fruit(tue.dayOfWeek).single().id)
         val satPlan = MealPlan.day(sat)
-        assertEquals(2, satPlan.count { it.slot == Slot.YOGHURT && it.food.id in setOf("guava", "dragon_fruit") })
-        assertEquals(1, satPlan.count { it.optional })
+        assertEquals(listOf("guava"), satPlan.filter { it.slot == Slot.YOGHURT && it.food.id in setOf("guava", "dragon_fruit") }.map { it.food.id })
+        assertEquals(0, satPlan.count { it.optional })
         val t = MealPlan.plannedTotal(tue)
         assertTrue("planned kcal ${t.kcal}", t.kcal in 2100.0..3000.0)   // ~2,300 with label values
         assertTrue("planned protein ${t.protein}", t.protein in 110.0..170.0)
