@@ -241,7 +241,12 @@ object InsightEngine {
                 .map { (d, v) -> com.silverajat.lifttracker.meals.WeightEntry(d, v.minBy { it.first }.second, 0) } else emptyList()
             return (mine + scale.filter { it.date !in have }).sortedBy { it.date }
         }
-        suspend fun analysis() = Analysis.run(days(), sessions, meals.days(today.minusDays(60), today), weights(), today, zone, goalKg)
+        suspend fun analysis() = Analysis.run(days(), sessions, meals.days(today.minusDays(60), today), weights(), today, zone, goalKg).also { a ->
+            // the plan in notifications matches the app's (activity-matched maintenance)
+            val fitbit = days().mapNotNull { d -> d.kcalTotal?.takeIf { it > 1000 && d.date < today }?.let { d.date to it } }.toMap()
+            com.silverajat.lifttracker.meals.ActivityFuel.set(
+                com.silverajat.lifttracker.health.Energy.planGaps(a.energy, fitbit, today, { com.silverajat.lifttracker.meals.MealPlan.baseTotal(it) }))
+        }
 
         // Fitbit battery (Google Health, at most hourly): low, or not enough for the night
         runCatching { checkBattery(ctx, prefs, now, today, nowMs, sent) }

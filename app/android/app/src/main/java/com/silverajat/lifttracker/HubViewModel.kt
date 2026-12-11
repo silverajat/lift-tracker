@@ -351,6 +351,17 @@ class HubViewModel(app: Application) : AndroidViewModel(app) {
         refreshAnalysis()
     }
 
+    private val _fuel = MutableStateFlow(0)
+    /** Changes when the activity-matched plan does (see MealPlan.adjust). */
+    val fuel: StateFlow<Int> = _fuel
+
+    private fun setFuel(e: com.silverajat.lifttracker.health.Energy.Result, today: LocalDate) {
+        val fitbit = _days.value.mapNotNull { d -> d.kcalTotal?.takeIf { it > 1000 && d.date < today }?.let { d.date to it } }.toMap()
+        com.silverajat.lifttracker.meals.ActivityFuel.set(
+            com.silverajat.lifttracker.health.Energy.planGaps(e, fitbit, today, { com.silverajat.lifttracker.meals.MealPlan.baseTotal(it) }))
+        _fuel.value = com.silverajat.lifttracker.meals.ActivityFuel.version()
+    }
+
     /**
      * Re-run the analysis (Fitbit days + gym log + food + weight). Cheap:
      * call it whenever the Today tab is shown or data changes.
@@ -363,6 +374,7 @@ class HubViewModel(app: Application) : AndroidViewModel(app) {
                     Analysis.run(_days.value, sessions.all(), meals.days(today.minusDays(60), today), allWeights(), today, zone, _goal.value)
                 }.getOrNull()
             }
+            _analysis.value?.let { a -> setFuel(a.energy, today) }
             if (_analysis.value != null && _healthState.value != HealthState.LOADING) refreshTake()
             // keep the home-screen widget in step (only once Fitbit data has loaded, so it never shows blanks)
             _analysis.value?.takeIf { _healthState.value == HealthState.OK || _days.value.isNotEmpty() }?.let { a ->

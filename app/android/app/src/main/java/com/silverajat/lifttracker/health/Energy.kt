@@ -79,6 +79,26 @@ object Energy {
         )
     }
 
+    /**
+     * Maintenance that follows activity (11 Dec): for each of the last [days] days, the kcal the plan should add (+)
+     * or take off (-). The aim is a typical day lately (the Fitbit's median over the 14 days before, x k, so it
+     * settles to a new routine, like a holiday, within a week or two) plus how far yesterday's burn was from that:
+     * sport is mostly in the evening, so it's eaten back the next day. A day within 100 kcal of typical counts as
+     * typical, and yesterday is held to -500..+1,000.
+     */
+    fun planGaps(e: Result, fitbit: Map<LocalDate, Double>, today: LocalDate, basePlan: (LocalDate) -> Double, days: Long = 21): Map<LocalDate, Int> {
+        val out = HashMap<LocalDate, Int>()
+        var d = today.minusDays(days)
+        while (d <= today) {
+            val recent = (1L..14L).mapNotNull { fitbit[d.minusDays(it)] }.sorted()
+            val typical = e.k * (if (recent.size >= 5) recent[recent.size / 2] else e.typicalFitbit)
+            val diff = fitbit[d.minusDays(1)]?.let { e.k * it - typical }?.takeIf { kotlin.math.abs(it) >= 100 } ?: 0.0
+            out[d] = (typical + diff.coerceIn(-500.0, 1000.0) - basePlan(d)).roundToInt()
+            d = d.plusDays(1)
+        }
+        return out
+    }
+
     data class DayNet(val date: LocalDate, val net: Int?, val burned: Int?, val logged: Boolean, val trendKg: Double?, val scaleKg: Double?)
 
     data class Result(

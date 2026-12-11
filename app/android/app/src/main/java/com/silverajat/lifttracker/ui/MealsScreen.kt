@@ -84,7 +84,9 @@ fun MealsScreen(hub: HubViewModel, startOnLog: Boolean = false) {
     val today = LocalDate.now(zone)
     val sportDays by hub.sportDays.collectAsStateWithLifecycle()
     val planHome by hub.planHome.collectAsStateWithLifecycle()
-    val plan = remember(date, date in sportDays, planHome) { MealPlan.day(date) }
+    val fuel by hub.fuel.collectAsStateWithLifecycle()
+    val plan = remember(date, date in sportDays, planHome, fuel) { MealPlan.day(date) }
+    val adjusted = remember(date, planHome, fuel) { MealPlan.adjusted(date) }
 
     var editing by remember { mutableStateOf<MealEntry?>(null) }
     var timing by remember { mutableStateOf<MealEntry?>(null) }
@@ -147,6 +149,8 @@ fun MealsScreen(hub: HubViewModel, startOnLog: Boolean = false) {
                         Text(if (date == today) "Today" else date.format(dateFmt), style = MaterialTheme.typography.headlineMedium)
                     }
                     if (date == today) Text(date.format(dateFmt), color = C.Muted)
+                    if (kotlin.math.abs(adjusted) >= 50) Text("Plan %+d kcal for your activity".format(adjusted), color = C.Muted,
+                        style = MaterialTheme.typography.labelMedium)
                 }
                 IconButton(onClick = { hub.setDate(date.plusDays(1)) }, enabled = date < today) {
                     Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Next day", tint = if (date < today) C.Text else C.Line)
@@ -190,7 +194,7 @@ fun MealsScreen(hub: HubViewModel, startOnLog: Boolean = false) {
                         // planned items not yet logged
                         val loggedIds = logged.mapNotNull { it.foodId }.toSet()
                         val options: List<Food> = when {
-                            isMain -> (MealPlan.mains(date.dayOfWeek, date in sportDays) + listOf(Foods.get("chicken_rice"), Foods.get("chicken_rice_plain"), Foods.get("mixed_rice"), Foods.get("mixed_rice_red"),
+                            isMain -> (plan.filter { it.slot == Slot.LUNCH || it.slot == Slot.DINNER }.map { it.food } + listOf(Foods.get("chicken_rice"), Foods.get("chicken_rice_plain"), Foods.get("mixed_rice"), Foods.get("mixed_rice_red"),
                                 MealPlan.salad(date.dayOfWeek))).distinctBy { it.id }.takeIf { logged.isEmpty() } ?: emptyList()
                             slot == Slot.EXTRA -> listOf(Foods.get("meiji"), Foods.get("konjac"))
                             // the bowl: today's planned items first, then any of your fruits

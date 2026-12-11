@@ -1,6 +1,7 @@
 package com.silverajat.lifttracker.meals
 
 import java.time.DayOfWeek
+import kotlin.math.roundToInt
 import java.time.LocalDate
 
 /**
@@ -143,6 +144,10 @@ object Foods {
         // Sanitarium label, per 100 g: 1480 kJ (354 kcal), 12.4 g protein, 65.9 g carbs, 1.3 g fat, 12.9 g fibre
         "weetbix" to one("g", "Weet-Bix", "g", 30.0, per(Macros(354.0, 12.4, 65.9, 1.3, 12.9), 100.0) * 30.0),
         "weetbix_bowl" to one("g", "Weet-Bix", "g", 30.0, per(Macros(354.0, 12.4, 65.9, 1.3, 12.9), 100.0) * 30.0),
+        // added to the 9 PM bowl after an active day (ActivityFuel)
+        "weetbix_extra" to one("g", "Weet-Bix", "g", 30.0, per(Macros(354.0, 12.4, 65.9, 1.3, 12.9), 100.0) * 30.0),
+        // added to lunch at home after an active day: 30 g whole-wheat atta, no ghee (USDA flour: 340 / 13.2 / 72 / 2.5 / 10.7)
+        "roti_extra" to one("roti", "Roti (30 g atta)", "roti", 1.0, g100(340.0, 13.2, 72.0, 2.5, 10.7) * 30.0),
         "yoghurt" to one("g", "Yoghurt", "g", 125.0, Macros(95.0, 5.0, 18.1, 0.2)),
         "blueberries" to one("g", "Blueberries", "g", 125.0, Macros(71.0, 0.9, 18.0, 0.4, 3.0)),
         "psyllium" to one("g", "Psyllium husk", "g", 5.0, Macros(20.0, 0.0, 4.0, 0.0, 4.0)),
@@ -223,6 +228,8 @@ object Foods {
         Food("clusters", "Red Tractor protein clusters, 25 g", Macros(103.5, 4.15, 8.1, 5.05, 4.25), "label"),
         Food("weetbix", "Weet-Bix Original, 30 g", Macros(106.2, 3.72, 19.77, 0.39, 3.87), "label"),
         Food("weetbix_bowl", "Weet-Bix Original crushed in, 30 g", Macros(106.2, 3.72, 19.77, 0.39, 3.87), "label"),
+        Food("weetbix_extra", "More Weet-Bix in the bowl, 30 g", Macros(106.2, 3.72, 19.77, 0.39, 3.87), "label"),
+        Food("roti_extra", "Another roti (30 g atta, no ghee)", Macros(102.0, 3.96, 21.6, 0.75, 3.21)),
         Food("yoghurt", "Marigold mixed berries non-fat yoghurt, 125 g", Macros(95.0, 5.0, 18.1, 0.2)),
         // fruit: one serving of about 150 g (USDA values per 100 g x 1.5)
         Food("kiwi2", "2 green kiwis (150 g)", Macros(92.0, 1.7, 22.0, 0.8, 4.5)),
@@ -304,8 +311,20 @@ object Targets {
 data class PlannedItem(val slot: Slot, val food: Food, val optional: Boolean = false)
 
 /**
- * Days with sport (football, badminton, a run, swim or ride of 30+ min), from the activity list: they get chicken rice
- * with extras instead of mixed rice. The hub fills this in whenever the activities refresh.
+ * Maintenance that follows activity (11 Dec): for each day, how many kcal the plan should add (+) or take off (-)
+ * so you eat what you burn. Worked out by Energy.planGaps and filled in by the hub after each analysis.
+ */
+object ActivityFuel {
+    @Volatile private var gaps: Map<LocalDate, Int> = emptyMap()
+    fun set(m: Map<LocalDate, Int>) { gaps = m }
+    fun of(d: LocalDate): Int = gaps[d] ?: 0
+    /** Changes whenever the gaps do (for redrawing the plan). */
+    fun version(): Int = gaps.hashCode()
+}
+
+/**
+ * Days with sport (football, badminton, a run, swim or ride of 30+ min), from the activity list. The plan no longer
+ * keys off this (ActivityFuel does, from the burn itself); it's kept for the activity screens.
  */
 object SportDays {
     val SPORTS = setOf("Run", "Football", "Badminton", "Swim", "Cycle")
@@ -363,7 +382,7 @@ object MealPlan {
     })
 
     private fun homeDay(date: LocalDate): List<PlannedItem> {
-        val (lunch, dinner) = mains(date.dayOfWeek, SportDays.has(date))
+        val (lunch, dinner) = mains(date.dayOfWeek)
         return buildList {
             add(PlannedItem(Slot.BREAKFAST, Foods.get("coconut_fresh")))
             add(PlannedItem(Slot.BREAKFAST, Foods.get("bread")))
@@ -384,11 +403,61 @@ object MealPlan {
         }
     }
 
-    /** The plan for one day, slot by slot. */
-    fun day(date: LocalDate): List<PlannedItem> {
+    /** The plan for one day, slot by slot, matched to your burn (see [adjust]). */
+    fun day(date: LocalDate): List<PlannedItem> = adjust(baseDay(date), ActivityFuel.of(date).toDouble())
+
+    /** kcal the day's plan was changed by for activity (0 on an ordinary day). */
+    fun adjusted(date: LocalDate): Int = (plannedTotal(date).kcal - baseTotal(date)).roundToInt()
+
+    /** The day's plan before any change for activity. */
+    fun baseTotal(date: LocalDate): Double = baseDay(date).filter { !it.optional }.sumOf { it.food.macros.kcal }
+
+    /**
+     * Fills a gap with food you'd eat anyway, carbs only, protein and fat untouched; anything under half a step is
+     * left. Singapore, more: chicken rice for mixed rice (~+140), then up to 60 g more Weet-Bix in the 9 PM bowl;
+     * less: no afternoon Weet-Bix, then no afternoon bread and honey. At home, more: the bigger rice bowl (+147),
+     * then up to 2 more rotis; less: no makhana, then no breakfast honey. Coconut water always stays.
+     */
+    private fun adjust(items: List<PlannedItem>, gap: Double): List<PlannedItem> {
+        if (kotlin.math.abs(gap) < 50) return items
+        var g = gap
+        val out = items.toMutableList()
+        fun kcal(id: String) = Foods.get(id).macros.kcal
+        fun swap(from: String, to: String) {
+            val i = out.indexOfFirst { it.food.id == from }
+            if (i >= 0) { g -= kcal(to) - kcal(from); out[i] = out[i].copy(food = Foods.get(to)) }
+        }
+        fun drop(slot: Slot, vararg ids: String) {
+            val gone = out.filter { it.slot == slot && it.food.id in ids }
+            if (gone.isNotEmpty()) { g += gone.sumOf { it.food.macros.kcal }; out.removeAll(gone) }
+        }
+        fun more(id: String, part: String, per: Double, max: Int, slot: Slot, after: String) {
+            val unit = kcal(id)
+            val n = (g / unit).roundToInt().coerceIn(0, max)
+            if (n == 0) return
+            val f = Foods.withAmounts(Foods.base(id)!!, mapOf(part to per * n))
+            val i = out.indexOfLast { it.food.id == after }.let { if (it < 0) out.indexOfLast { p -> p.slot == slot } else it }
+            out.add(i + 1, PlannedItem(slot, f))
+            g -= f.macros.kcal
+        }
+        if (home) {
+            if (g >= 70) swap("home_bowl", "home_bowl_sport")
+            more("roti_extra", "roti", 1.0, 2, Slot.LUNCH, "home_dal_bowl")
+            if (g <= -kcal("makhana") / 2) drop(Slot.SNACK, "makhana")
+            if (g <= -kcal("honey20") / 2) drop(Slot.BREAKFAST, "honey20")
+        } else {
+            if (g >= 70) swap("mixed_rice", "chicken_rice")
+            more("weetbix_extra", "g", 30.0, 2, Slot.YOGHURT, "weetbix_bowl")
+            if (g <= -kcal("weetbix") / 2) drop(Slot.SNACK, "weetbix")
+            if (g <= -(kcal("bread") + kcal("honey15")) / 2) drop(Slot.SNACK, "bread", "honey15")
+        }
+        return out
+    }
+
+    private fun baseDay(date: LocalDate): List<PlannedItem> {
         if (home) return homeDay(date)
         val d = date.dayOfWeek
-        val (lunch, dinner) = mains(d, SportDays.has(date))
+        val (lunch, dinner) = mains(d)
         val fruits = fruit(d)
         return buildList {
             add(PlannedItem(Slot.BREAKFAST, Foods.get("coconut_water")))
