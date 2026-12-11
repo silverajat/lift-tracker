@@ -506,8 +506,8 @@ object Analysis {
         val verdict = when {
             kotlin.math.abs(off) <= 0.15 -> if (goalKgPerWeek == 0.0) "Holding steady (%+.2f kg a week, $what): right on maintenance".format(r)
                 else "%+.2f kg a week: right on your $goalWord".format(r)
-            off > 0 -> "Gaining %.2f kg a week ($what), above $goalWord: trim about $kcal kcal a day".format(r)
-            else -> "Losing %.2f kg a week ($what), below $goalWord: about $kcal kcal a day more".format(-r)
+            off > 0 -> "Gaining %.2f kg a week ($what), above $goalWord: the meal plan trims for it".format(r)
+            else -> "Losing %.2f kg a week ($what), below $goalWord: the meal plan adds for it".format(-r)
         }
         return WeightResult(last.avgKg, prev?.avgKg, ch, pct, verdict, rate)
     }

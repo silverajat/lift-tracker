@@ -230,6 +230,11 @@ object Foods {
         Food("weetbix_bowl", "Weet-Bix Original crushed in, 30 g", Macros(106.2, 3.72, 19.77, 0.39, 3.87), "label"),
         Food("weetbix_extra", "More Weet-Bix in the bowl, 30 g", Macros(106.2, 3.72, 19.77, 0.39, 3.87), "label"),
         Food("roti_extra", "Another roti (30 g atta, no ghee)", Macros(102.0, 3.96, 21.6, 0.75, 3.21)),
+        // more food for big sport days (ActivityFuel)
+        Food("banana_extra", "Another banana", Macros(105.0, 1.3, 27.0, 0.4, 3.1)),
+        Food("bread_honey_extra", "Another slice of bread with 15 g honey", Macros(135.0, 3.6, 28.4, 0.8, 1.0)),
+        // USDA white rice, cooked: 130 kcal, 2.7 g protein, 28.2 g carbs, 0.3 g fat, 0.4 g fibre per 100 g; ~150 g is a hawker "add rice"
+        Food("rice_extra", "Extra rice, about 150 g cooked", Macros(195.0, 4.05, 42.3, 0.45, 0.6), "USDA"),
         Food("yoghurt", "Marigold mixed berries non-fat yoghurt, 125 g", Macros(95.0, 5.0, 18.1, 0.2)),
         // fruit: one serving of about 150 g (USDA values per 100 g x 1.5)
         Food("kiwi2", "2 green kiwis (150 g)", Macros(92.0, 1.7, 22.0, 0.8, 4.5)),
@@ -415,9 +420,11 @@ object MealPlan {
 
     /**
      * Fills a gap with food you'd eat anyway, carbs only, protein and fat untouched; anything under half a step is
-     * left. Singapore, more: chicken rice for mixed rice (~+140), then up to 60 g more Weet-Bix in the 9 PM bowl;
-     * less: no afternoon Weet-Bix, then no afternoon bread and honey. At home, more: the bigger rice bowl (+147),
-     * then up to 2 more rotis; less: no makhana, then no breakfast honey. Coconut water always stays.
+     * left. Singapore, more: chicken rice for mixed rice (~+140), up to 60 g more Weet-Bix in the 9 PM bowl, another
+     * banana and another slice of bread with honey in the afternoon, then extra rice at dinner (up to ~+790 in all,
+     * for a sport-heavy term); less: no afternoon Weet-Bix, then no afternoon bread and honey. At home, more: the
+     * bigger rice bowl (+147), up to 3 more rotis, then another banana; less: no makhana, then no breakfast honey.
+     * Coconut water always stays.
      */
     private fun adjust(items: List<PlannedItem>, gap: Double): List<PlannedItem> {
         if (kotlin.math.abs(gap) < 50) return items
@@ -432,6 +439,13 @@ object MealPlan {
             val gone = out.filter { it.slot == slot && it.food.id in ids }
             if (gone.isNotEmpty()) { g += gone.sumOf { it.food.macros.kcal }; out.removeAll(gone) }
         }
+        fun one(id: String, slot: Slot) {
+            val k = kcal(id)
+            if (g < k / 2) return
+            val i = out.indexOfLast { it.slot == slot }
+            out.add(if (i < 0) out.size else i + 1, PlannedItem(slot, Foods.get(id)))
+            g -= k
+        }
         fun more(id: String, part: String, per: Double, max: Int, slot: Slot, after: String) {
             val unit = kcal(id)
             val n = (g / unit).roundToInt().coerceIn(0, max)
@@ -443,12 +457,16 @@ object MealPlan {
         }
         if (home) {
             if (g >= 70) swap("home_bowl", "home_bowl_sport")
-            more("roti_extra", "roti", 1.0, 2, Slot.LUNCH, "home_dal_bowl")
+            more("roti_extra", "roti", 1.0, 3, Slot.LUNCH, "home_dal_bowl")
+            one("banana_extra", Slot.SNACK)
             if (g <= -kcal("makhana") / 2) drop(Slot.SNACK, "makhana")
             if (g <= -kcal("honey20") / 2) drop(Slot.BREAKFAST, "honey20")
         } else {
             if (g >= 70) swap("mixed_rice", "chicken_rice")
             more("weetbix_extra", "g", 30.0, 2, Slot.YOGHURT, "weetbix_bowl")
+            one("banana_extra", Slot.SNACK)
+            one("bread_honey_extra", Slot.SNACK)
+            one("rice_extra", Slot.DINNER)
             if (g <= -kcal("weetbix") / 2) drop(Slot.SNACK, "weetbix")
             if (g <= -(kcal("bread") + kcal("honey15")) / 2) drop(Slot.SNACK, "bread", "honey15")
         }

@@ -325,7 +325,10 @@ private fun short(f: Food): String = when (f.id) {
     "home_shake" -> "Shake"
     "weetbix", "weetbix_bowl" -> "Weet-Bix"
     "weetbix_extra" -> "More Weet-Bix"
-    "roti_extra" -> if (f.macros.kcal > 150) "2 more rotis" else "1 more roti"
+    "roti_extra" -> (f.macros.kcal / 102.0).roundToInt().let { if (it == 1) "1 more roti" else "$it more rotis" }
+    "banana_extra" -> "Another banana"
+    "bread_honey_extra" -> "Another bread + honey"
+    "rice_extra" -> "Extra rice"
     "honey20" -> "Honey"
     "banana" -> "Banana"
     "makhana" -> "Makhana"

@@ -1,5 +1,6 @@
 package com.silverajat.lifttracker.ui
 
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -109,11 +110,12 @@ fun LazyListScope.netItems(a: Analysis.Result?, todayEntries: List<MealEntry>, g
                     Text("Trend ${"%.1f".format(e.trendKg)} kg, ${"%+.2f".format(k)} kg/week over 2 weeks", style = MaterialTheme.typography.titleMedium)
                 }
                 if (e.scaleSet && e.avgNet != null && e.scaleNet != null) {
-                    // burn is set from the last 4 weeks, so over 4 weeks logs and scale match; over 2 they can differ
-                    Text("Last 2 weeks: scale ${signedKcal(e.scaleNet)} a day, logs ${signedKcal(e.avgNet)} a day.", style = MaterialTheme.typography.bodyLarge)
+                    // kcal a day: burn is set from the last 4 weeks, so those two agree; the last 2 can differ
                     val logs4w = e.days.takeLast(28).filter { it.logged }.mapNotNull { it.net }.takeIf { it.isNotEmpty() }?.average()?.roundToInt()
-                    if (e.scaleNet4w != null && logs4w != null)
-                        Text("Last 4 weeks: scale ${signedKcal(e.scaleNet4w)} a day, logs ${signedKcal(logs4w)} a day.", style = MaterialTheme.typography.bodyLarge)
+                    val num = MaterialTheme.typography.bodyLarge.merge(Tnum)
+                    NetRow("kcal a day", "Scale", "Logs", MaterialTheme.typography.labelMedium, C.Muted)
+                    NetRow("2 weeks", signedKcal(e.scaleNet), signedKcal(e.avgNet), num, C.Text)
+                    if (e.scaleNet4w != null && logs4w != null) NetRow("4 weeks", signedKcal(e.scaleNet4w), signedKcal(logs4w), num, C.Text)
                 } else if (e.avgNet != null && e.scaleNet != null) {
                     val diff = e.avgNet - e.scaleNet
                     Text("Your logs say ${signedKcal(e.avgNet)} a day; the scale says ${signedKcal(e.scaleNet)}.", style = MaterialTheme.typography.bodyLarge)
@@ -124,7 +126,7 @@ fun LazyListScope.netItems(a: Analysis.Result?, todayEntries: List<MealEntry>, g
                     }, color = if (abs(diff) <= 200) Recover else Yellow, style = MaterialTheme.typography.bodyMedium)
                 }
                 Text(
-                    if (e.scaleSet) "Burn matched to your scale: about ${"%,d".format(e.maintenance)} kcal a day on average. The Fitbit reads ~${abs(e.fitbitOffPct)}% ${if (e.fitbitOffPct >= 0) "higher" else "lower"}, or some food isn't logged."
+                    if (e.scaleSet) "Burn matched to your scale: about ${"%,d".format(e.maintenance)} kcal a day on average."
                     else if (e.confidence >= 30) "Your Fitbit's burn runs ~${abs(e.fitbitOffPct)}% ${if (e.fitbitOffPct >= 0) "high" else "low"}: corrected using your weight."
                     else "Fitbit correction still learning.",
                     style = MaterialTheme.typography.bodyMedium,
@@ -217,4 +219,12 @@ private fun WeightChart(days: List<Energy.DayNet>) {
             }
         }
     }
+}
+
+/** One row of the scale card's small table: a label and two right-aligned numbers. */
+@Composable
+private fun NetRow(a: String, b: String, c: String, style: androidx.compose.ui.text.TextStyle, color: Color) = Row {
+    Text(a, style = style, color = color, modifier = Modifier.weight(1f))
+    Text(b, style = style, color = color, modifier = Modifier.width(80.dp), textAlign = androidx.compose.ui.text.style.TextAlign.End)
+    Text(c, style = style, color = color, modifier = Modifier.width(80.dp), textAlign = androidx.compose.ui.text.style.TextAlign.End)
 }
