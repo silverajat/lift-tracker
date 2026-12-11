@@ -111,7 +111,9 @@ fun LazyListScope.netItems(a: Analysis.Result?, todayEntries: List<MealEntry>, g
                 if (e.scaleSet && e.avgNet != null && e.scaleNet != null) {
                     // burn is set from the last 4 weeks, so over 4 weeks logs and scale match; over 2 they can differ
                     Text("Last 2 weeks: scale ${signedKcal(e.scaleNet)} a day, logs ${signedKcal(e.avgNet)} a day.", style = MaterialTheme.typography.bodyLarge)
-                    e.scaleNet4w?.let { Text("Last 4 weeks: ${signedKcal(it)} a day, scale and logs the same.", style = MaterialTheme.typography.bodyLarge) }
+                    val logs4w = e.days.takeLast(28).filter { it.logged }.mapNotNull { it.net }.takeIf { it.isNotEmpty() }?.average()?.roundToInt()
+                    if (e.scaleNet4w != null && logs4w != null)
+                        Text("Last 4 weeks: scale ${signedKcal(e.scaleNet4w)} a day, logs ${signedKcal(logs4w)} a day.", style = MaterialTheme.typography.bodyLarge)
                 } else if (e.avgNet != null && e.scaleNet != null) {
                     val diff = e.avgNet - e.scaleNet
                     Text("Your logs say ${signedKcal(e.avgNet)} a day; the scale says ${signedKcal(e.scaleNet)}.", style = MaterialTheme.typography.bodyLarge)
