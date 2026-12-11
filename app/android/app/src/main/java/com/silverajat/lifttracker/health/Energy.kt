@@ -130,6 +130,8 @@ object Energy {
         val note: String,
         /** Maintenance from YOUR scale: what you ate on fully logged days (last 4 weeks) minus what the weight trend gained. */
         val maintenance: Int? = null,
+        /** Burn is scaled to [maintenance] (see estimate), not only corrected by the filter's k. */
+        val scaleSet: Boolean = false,
         /** Your usual bedtime (minutes after midnight, can be > 1440 for after-midnight bedtimes) and time in bed. */
         val bedClock: Int = 23 * 60,
         val sleepMin: Int = 480,
@@ -226,10 +228,22 @@ object Energy {
         val kSd = sqrt(max(pkk, 0.0))
         val conf = ((1 - (kSd / 0.15)) * 100).roundToInt().coerceIn(0, 100)
 
-        val recent = out.takeLast(14)
+        // Burn on the scale's terms (12 Dec): once the scale gives a maintenance, every day's burn is the Fitbit's
+        // scaled so the last 4 weeks average exactly that. The filter's k moves slowly and is held to 0.8-1.25, so on
+        // its own it could leave the daily nets hundreds of kcal off what the scale shows, for weeks.
+        val trendNow = if (first != null) w else null
+        val maint = maintenance(out, trendNow)
+        val win = out.takeLast(28).map { it.fitbit ?: typicalFitbit }
+        val anchor = maint?.let { m -> win.takeIf { it.size >= 14 }?.average()?.let { (m / it).coerceIn(0.5, 1.3) } }
+        val kEff = anchor ?: kk
+        val days = if (anchor == null) out else out.map { d ->
+            val f = d.fitbit ?: typicalFitbit
+            val eaten = if (d.logged && d.net != null && d.burned != null) d.net + d.burned else null
+            d.copy(burned = (kEff * f).roundToInt(), net = eaten?.let { (it - kEff * f).roundToInt() } ?: d.net)
+        }
+        val recent = days.takeLast(14)
         val loggedRecent = recent.filter { it.logged }
         val avgNet = loggedRecent.mapNotNull { it.net }.takeIf { it.size >= 3 }?.average()?.roundToInt()
-        val trendNow = if (first != null) w else null
         val trend14 = recent.firstOrNull()?.trendKg
         val slope = if (trendNow != null && trend14 != null && recent.size >= 7) (trendNow - trend14) / recent.size * 7 else null
         val note = when {
@@ -239,15 +253,15 @@ object Energy {
             else -> "Checked against ${scale.size} weigh-ins and ${out.count { it.logged }} logged days."
         }
         return Result(
-            k = kk, kSd = kSd, confidence = conf,
-            fitbitOffPct = ((1 / kk - 1) * 100).roundToInt(),
+            k = kEff, kSd = kSd, confidence = conf,
+            fitbitOffPct = ((1 / kEff - 1) * 100).roundToInt(),
             avgNet = avgNet,
             scaleNet = slope?.let { (it * KCAL_PER_KG / 7).roundToInt() },
             trendKg = trendNow, trendKgPerWeek = slope,
             todayFitbitSoFar = health[today]?.kcalTotal,
             typicalFitbit = typicalFitbit,
-            days = out, note = note,
-            maintenance = maintenance(out, trendNow),
+            days = days, note = note,
+            maintenance = maint, scaleSet = anchor != null,
             bedClock = bedClock, sleepMin = sleepLen,
         )
     }

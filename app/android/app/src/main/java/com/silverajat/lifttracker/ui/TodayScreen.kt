@@ -298,7 +298,8 @@ fun TodayContent(
                             Text("Two-week average ${signedKcal(n)} a day" + (e.trendKgPerWeek?.let { k -> ", scale ${"%+.2f".format(k)} kg a week" } ?: "") + ".",
                                 style = MaterialTheme.typography.bodyMedium)
                         }
-                        Text(if (e.confidence >= 30) "Burn checked against your weight: the Fitbit runs about ${abs(e.fitbitOffPct)}% ${if (e.fitbitOffPct >= 0) "high" else "low"}."
+                        Text(if (e.scaleSet) "Burn matched to your scale: about ${"%,d".format(e.maintenance)} kcal a day on average."
+                            else if (e.confidence >= 30) "Burn checked against your weight: the Fitbit runs about ${abs(e.fitbitOffPct)}% ${if (e.fitbitOffPct >= 0) "high" else "low"}."
                             else "Burn gets checked against your weight after about 2 weeks of weigh-ins.",
                             style = MaterialTheme.typography.bodySmall, color = C.Muted)
                     }
