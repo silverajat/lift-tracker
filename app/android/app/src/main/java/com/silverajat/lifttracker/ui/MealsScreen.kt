@@ -172,6 +172,9 @@ fun MealsScreen(hub: HubViewModel, startOnLog: Boolean = false) {
             MacroCard(MealStore.totals(entries), tg, date == today)
         }
 
+        // ---- the day's plan at a glance ----
+        item { PlanTable(plan, entries) }
+
         // ---- slots ----
         Slot.entries.forEach { slot ->
             val plannedHere = plan.filter { it.slot == slot }
@@ -246,6 +249,48 @@ fun MealsScreen(hub: HubViewModel, startOnLog: Boolean = false) {
     }
 }
 
+/** The day's plan as a table: what to eat at each meal, with calories and protein. */
+@Composable
+private fun PlanTable(plan: List<com.silverajat.lifttracker.meals.PlannedItem>, entries: List<MealEntry>) {
+    val done = entries.map { it.slot }.toSet()
+    val amount = Regex(""",\s*([\d.]+\s*(g|ml))\s*$""")
+    val items = plan.filter { !it.optional }
+    Card(Modifier.fillMaxWidth()) {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row {
+                Text("Plan", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                Text("kcal", style = MaterialTheme.typography.labelMedium, color = C.Muted, modifier = Modifier.width(48.dp),
+                    textAlign = androidx.compose.ui.text.style.TextAlign.End)
+                Text("protein", style = MaterialTheme.typography.labelMedium, color = C.Muted, modifier = Modifier.width(56.dp),
+                    textAlign = androidx.compose.ui.text.style.TextAlign.End)
+            }
+            items.groupBy { it.slot }.forEach { (slot, rows) ->
+                val c = if (slot in done) C.Muted else C.Text
+                Text(slot.title + if (slot in done) "  ✓" else "", style = MaterialTheme.typography.labelLarge,
+                    color = if (slot in done) C.Done else C.Accent, modifier = Modifier.padding(top = 4.dp))
+                rows.forEach { p ->
+                    val g = amount.find(p.food.name)?.groupValues?.get(1)
+                    Row(verticalAlignment = Alignment.Top) {
+                        Text(short(p.food) + (g?.let { " $it" } ?: ""), style = MaterialTheme.typography.bodyMedium, color = c,
+                            modifier = Modifier.weight(1f), maxLines = 2)
+                        Text("%.0f".format(p.food.macros.kcal), style = MaterialTheme.typography.bodyMedium.merge(Tnum), color = c,
+                            modifier = Modifier.width(48.dp), textAlign = androidx.compose.ui.text.style.TextAlign.End)
+                        Text("%.0f g".format(p.food.macros.protein), style = MaterialTheme.typography.bodyMedium.merge(Tnum), color = c,
+                            modifier = Modifier.width(56.dp), textAlign = androidx.compose.ui.text.style.TextAlign.End)
+                    }
+                }
+            }
+            Row(Modifier.padding(top = 6.dp)) {
+                Text("Day", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                Text("%.0f".format(items.sumOf { it.food.macros.kcal }), style = MaterialTheme.typography.titleSmall.merge(Tnum),
+                    modifier = Modifier.width(48.dp), textAlign = androidx.compose.ui.text.style.TextAlign.End)
+                Text("%.0f g".format(items.sumOf { it.food.macros.protein }), style = MaterialTheme.typography.titleSmall.merge(Tnum),
+                    modifier = Modifier.width(56.dp), textAlign = androidx.compose.ui.text.style.TextAlign.End)
+            }
+        }
+    }
+}
+
 private fun short(f: Food): String = when (f.id) {
     "salad_egg" -> "Salad bowl"
     "salad_carrot" -> "Salad bowl (carrot)"
@@ -256,7 +301,7 @@ private fun short(f: Food): String = when (f.id) {
     "coconut_water" -> "Coconut water"
     "coconut_fresh" -> "Coconut water"
     "bread" -> "Bread"
-    "honey20", "honey10", "honey15" -> "Honey"
+    "honey10", "honey15" -> "Honey"
     "caffeine" -> "Caffeine"
     "shake" -> "Shake"
     "mayvers10" -> "Peanut butter"
@@ -265,6 +310,11 @@ private fun short(f: Food): String = when (f.id) {
     "home_bowl", "home_bowl_sport" -> "Dinner bowl"
     "home_dal_bowl" -> "Roti and sabzi"
     "home_shake" -> "Shake"
+    "weetbix", "weetbix_bowl" -> "Weet-Bix"
+    "weetbix_extra" -> "More Weet-Bix"
+    "roti_extra" -> if (f.macros.kcal > 150) "2 more rotis" else "1 more roti"
+    "honey20" -> "Honey"
+    "banana" -> "Banana"
     "makhana" -> "Makhana"
     "oats" -> "Oats"
     "yoghurt_plain" -> "Yoghurt"
