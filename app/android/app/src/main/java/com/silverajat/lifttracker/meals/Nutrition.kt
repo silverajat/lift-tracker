@@ -318,6 +318,7 @@ object ActivityFuel {
     @Volatile private var gaps: Map<LocalDate, Int> = emptyMap()
     fun set(m: Map<LocalDate, Int>) { gaps = m }
     fun of(d: LocalDate): Int = gaps[d] ?: 0
+    fun has(d: LocalDate): Boolean = d in gaps
     /** Changes whenever the gaps do (for redrawing the plan). */
     fun version(): Int = gaps.hashCode()
 }
