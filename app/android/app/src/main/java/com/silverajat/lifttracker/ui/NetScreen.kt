@@ -78,12 +78,13 @@ fun LazyListScope.netItems(a: Analysis.Result?, todayEntries: List<MealEntry>, g
                     style = MaterialTheme.typography.bodyMedium, color = C.Muted)
                 val off = t.endOfDay - target
                 Text(when {
+                    todayEntries.isEmpty() -> aim?.let { "Today's plan: ${"%,d".format(it)} kcal." } ?: ""
                     abs(off) <= 150 && target < -150 -> "On plan ✓ paying back ${"%,d".format(-target)} from the last few days"
                     abs(off) <= 150 && target > 150 -> "On plan ✓ eating back ${"%,d".format(target)} from the last few days"
                     abs(off) <= 150 -> "On plan ✓"
                     off < 0 -> "Eat about ${"%,d".format(-off)} more than the plan today."
                     else -> "${"%,d".format(off)} over today's aim: the next few days' plans take it off."
-                }, style = MaterialTheme.typography.bodyLarge, color = if (abs(off) <= 150) C.Done else netColor(off, 0))
+                }, style = MaterialTheme.typography.bodyLarge, color = if (todayEntries.isEmpty()) C.Text else if (abs(off) <= 150) C.Done else netColor(off, 0))
             }
         }
     }
