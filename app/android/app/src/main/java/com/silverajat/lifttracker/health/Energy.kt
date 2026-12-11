@@ -93,8 +93,13 @@ object Energy {
      * included) is paid back 60% the next day, 25% the day after, then 10% and 5%. So a big Sunday out and a football
      * Monday roughly cancel by Tuesday, and a big day on its own is spread over the next few. Days without a full log
      * count as even. The correction is held to -700..+1,000 a day.
+     *
+     * Today also follows today: once the Fitbit shows you've burned 150+ more than a typical day by now (a morning
+     * run, a day out walking), today's plan adds it straight away instead of tomorrow's. Tomorrow's payback then
+     * finds today even, so nothing is counted twice.
      */
-    fun planGaps(e: Result, today: LocalDate, basePlan: (LocalDate) -> Double, days: Long = 21): Map<LocalDate, Int> {
+    fun planGaps(e: Result, today: LocalDate, basePlan: (LocalDate) -> Double, days: Long = 21,
+                 nowMin: Int = java.time.LocalTime.now().let { it.hour * 60 + it.minute }): Map<LocalDate, Int> {
         val fitbit = e.days.associate { it.date to (it.fitbit ?: e.typicalFitbit) }
         val win = e.days.takeLast(28).map { it.fitbit ?: e.typicalFitbit }
         val scale = e.maintenance?.let { m -> win.takeIf { it.size >= 14 }?.average()?.let { m / it } } ?: e.k
@@ -106,7 +111,9 @@ object Energy {
             val recent = (1L..14L).mapNotNull { fitbit[d.minusDays(it)] }.sorted()
             val typical = scale * (if (recent.size >= 5) recent[recent.size / 2] else e.typicalFitbit)
             val owed = PAYBACK.withIndex().sumOf { (i, w) -> w * (net[d.minusDays(i + 1L)] ?: 0.0) }
-            out[d] = (typical - owed.coerceIn(-1000.0, 700.0) - basePlan(d)).roundToInt()
+            val busy = if (d == today && e.todayFitbitSoFar != null)
+                (e.burnedToday(nowMin) - e.k * e.typicalFitbit).takeIf { it >= 150 }?.coerceAtMost(1200.0) ?: 0.0 else 0.0
+            out[d] = (typical + busy - owed.coerceIn(-1000.0, 700.0) - basePlan(d)).roundToInt()
             d = d.plusDays(1)
         }
         return out

@@ -62,20 +62,28 @@ fun LazyListScope.netItems(a: Analysis.Result?, todayEntries: List<MealEntry>, g
         Card(Modifier.fillMaxWidth()) {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 SectionLabel("Net calories today")
+                // today's aim: the plan's (burn today, minus what's still owed from the last few days); the net it
+                // means for tonight is the target, so a planned payback day isn't called "under"
+                val nowMin = LocalTime.now().let { it.hour * 60 + it.minute }
+                val fuel = com.silverajat.lifttracker.meals.ActivityFuel
+                val aim = if (fuel.has(today)) (com.silverajat.lifttracker.meals.MealPlan.baseTotal(today) + fuel.of(today)).roundToInt() else null
+                val target = aim?.let { it - e.burnedToday(nowMin) } ?: goal
                 Row(verticalAlignment = Alignment.Bottom) {
-                    Text(signedKcal(t.endOfDay), style = MaterialTheme.typography.displayMedium.merge(Tnum), color = netColor(t.endOfDay, goal))
+                    Text(signedKcal(t.endOfDay), style = MaterialTheme.typography.displayMedium.merge(Tnum), color = netColor(t.endOfDay, target))
                     Text("  kcal", color = C.Muted, modifier = Modifier.padding(bottom = 10.dp))
                 }
                 Text(if (t.restOfPlan) "by tonight if you eat the rest of the plan (${signedKcal(t.soFar)} so far)"
                     else if (todayEntries.isEmpty()) "nothing logged yet: this is just what you've burned"
                     else "by the end of the day (${signedKcal(t.soFar)} so far)",
                     style = MaterialTheme.typography.bodyMedium, color = C.Muted)
-                val off = t.endOfDay - goal
+                val off = t.endOfDay - target
                 Text(when {
-                    abs(off) <= 150 -> "On maintenance ✓"
-                    off < 0 -> "${"%,d".format(-off)} under maintenance. Eat a bit more: the recomp needs fuel."
-                    else -> "${"%,d".format(off)} over maintenance."
-                }, style = MaterialTheme.typography.bodyLarge, color = netColor(t.endOfDay, goal))
+                    abs(off) <= 150 && target < -150 -> "On plan ✓ paying back ${"%,d".format(-target)} from the last few days"
+                    abs(off) <= 150 && target > 150 -> "On plan ✓ eating back ${"%,d".format(target)} from the last few days"
+                    abs(off) <= 150 -> "On plan ✓"
+                    off < 0 -> "Eat about ${"%,d".format(-off)} more than the plan today."
+                    else -> "${"%,d".format(off)} over today's aim: the next few days' plans take it off."
+                }, style = MaterialTheme.typography.bodyLarge, color = if (abs(off) <= 150) C.Done else netColor(off, 0))
             }
         }
     }
