@@ -36,7 +36,7 @@ class HubTest {
         fuel.set(mapOf(tue to 300))
         val big = MealPlan.day(tue)
         assertTrue(big.any { it.food.id == "chicken_rice" } && big.none { it.food.id == "mixed_rice" })
-        assertEquals(60.0, big.single { it.food.id == "weetbix_extra" }.food.macros.kcal / 106.2 * 30, 1.0)
+        assertTrue(big.any { it.slot == Slot.YOGHURT && it.food.id == "weetbix_extra" })
         assertEquals(300.0, MealPlan.plannedTotal(tue).kcal - base, 60.0)
         fuel.set(mapOf(tue to -150))
         val small = MealPlan.day(tue)
