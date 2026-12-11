@@ -173,7 +173,11 @@ fun MealsScreen(hub: HubViewModel, startOnLog: Boolean = false) {
         }
 
         // ---- the day's plan at a glance ----
-        item { PlanTable(plan, entries) }
+        item {
+            val aim = remember(date, planHome, fuel) { (MealPlan.baseTotal(date) + com.silverajat.lifttracker.meals.ActivityFuel.of(date)).roundToInt() }
+            val before = analysis?.energy?.days?.firstOrNull { it.date == date.minusDays(1) }
+            PlanTable(plan, entries, aim, if (before?.logged == true) before.net else null)
+        }
 
         // ---- slots ----
         Slot.entries.forEach { slot ->
@@ -251,14 +255,18 @@ fun MealsScreen(hub: HubViewModel, startOnLog: Boolean = false) {
 
 /** The day's plan as a table: what to eat at each meal, with calories and protein. */
 @Composable
-private fun PlanTable(plan: List<com.silverajat.lifttracker.meals.PlannedItem>, entries: List<MealEntry>) {
+private fun PlanTable(plan: List<com.silverajat.lifttracker.meals.PlannedItem>, entries: List<MealEntry>, aim: Int, yesterday: Int?) {
     val done = entries.map { it.slot }.toSet()
     val amount = Regex(""",\s*([\d.]+\s*(g|ml))\s*$""")
     val items = plan.filter { !it.optional }
     Card(Modifier.fillMaxWidth()) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row {
-                Text("Plan", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                Column(Modifier.weight(1f)) {
+                    Text("Plan", style = MaterialTheme.typography.titleMedium)
+                    Text("Aim %,d kcal".format(aim) + (yesterday?.let { ", day before %+,d".format(it) } ?: ", day before not counted"),
+                        style = MaterialTheme.typography.labelMedium, color = C.Muted)
+                }
                 Text("kcal", style = MaterialTheme.typography.labelMedium, color = C.Muted, modifier = Modifier.width(48.dp),
                     textAlign = androidx.compose.ui.text.style.TextAlign.End)
                 Text("protein", style = MaterialTheme.typography.labelMedium, color = C.Muted, modifier = Modifier.width(56.dp),
