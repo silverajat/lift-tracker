@@ -62,12 +62,12 @@ class MealPartsTest {
             val d = java.time.LocalDate.of(2026, 12, 14)   // a Monday at home
             val day = mp.day(d)
             assertEquals(1, day.count { it.food.id == "home_shake" })
-            assertTrue(day.any { it.food.id == "makhana" } && day.none { it.food.id == "oats" })
+            assertTrue(day.any { it.food.id == "makhana" } && day.any { it.food.id == "oats" })
             assertEquals(1, day.count { it.food.id == "banana" })
             assertTrue(day.any { it.food.id == "coconut_fresh" && !it.optional })
             assertTrue(day.none { it.food.id.startsWith("weetbix") || it.food.id == "mixed_rice" || it.food.id == "shake" })
             val t = mp.plannedTotal(d)
-            assertEquals(2149.0, t.kcal, 15.0)
+            assertEquals(2263.0, t.kcal, 15.0)
             assertTrue("protein ${t.protein}", t.protein in 118.0..132.0)   // the 2.2 g/kg target, not more
             assertTrue("carbs ${t.carbs}", t.carbs >= 320)
             assertTrue("fat ${t.fat}", t.fat in 46.0..62.0)              // above the 0.8 g/kg floor

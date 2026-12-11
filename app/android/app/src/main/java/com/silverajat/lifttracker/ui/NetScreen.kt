@@ -113,6 +113,9 @@ fun LazyListScope.netItems(a: Analysis.Result?, todayEntries: List<MealEntry>, g
                     Text("Your logs say ${signedKcal(e.avgNet)} a day; the scale says ${signedKcal(e.scaleNet)}.", style = MaterialTheme.typography.bodyLarge)
                     Text(when {
                         abs(diff) <= 200 -> "They agree ✓"
+                        // with burn set from the scale's last 4 weeks, a gap here is the last 2 weeks moving faster or slower
+                        e.scaleSet && diff < 0 -> "The last 2 weeks gained faster than the last 4. A quick jump is often water after big or salty meals, so burn follows it slowly."
+                        e.scaleSet -> "The last 2 weeks gained slower than the last 4, so burn follows it slowly."
                         diff < 0 -> "The scale shows more surplus than the logs: some meals may be missing, or portions are bigger than estimated."
                         else -> "The scale shows less surplus than the logs: portions may be smaller than estimated, or it's still settling."
                     }, color = if (abs(diff) <= 200) Recover else Yellow, style = MaterialTheme.typography.bodyMedium)
