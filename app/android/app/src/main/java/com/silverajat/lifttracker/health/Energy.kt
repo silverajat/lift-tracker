@@ -80,24 +80,29 @@ object Energy {
     }
 
     /**
-     * Maintenance that follows activity (11 Dec): for each of the last [days] days, the kcal the plan should add (+)
-     * or take off (-). The aim is a typical day lately (the Fitbit's median over the 14 days before, x k, so it
-     * settles to a new routine, like a holiday, within a week or two) plus how far yesterday's burn was from that:
-     * sport is mostly in the evening, so it's eaten back the next day. A day within 100 kcal of typical counts as
-     * typical, and yesterday is held to -500..+1,000.
+     * Maintenance that follows activity and what you actually ate (11 Dec): for each of the last [days] days, the kcal
+     * the plan should add (+) or take off (-). The aim is a typical day lately (the Fitbit's median over the 14 days
+     * before, x k, so it settles to a new routine, like a holiday, within a week or two), minus what's still owed
+     * from the last few days: each logged day's net (eaten - burned, sport included) is paid back 60% the next day,
+     * 25% the day after, then 10% and 5%. So a big Sunday out and a football Monday roughly cancel by Tuesday, and
+     * a big day on its own is spread over the next few. Days without a full log count as even. The correction is
+     * held to -700..+1,000 a day.
      */
-    fun planGaps(e: Result, fitbit: Map<LocalDate, Double>, today: LocalDate, basePlan: (LocalDate) -> Double, days: Long = 21): Map<LocalDate, Int> {
+    fun planGaps(e: Result, today: LocalDate, basePlan: (LocalDate) -> Double, days: Long = 21): Map<LocalDate, Int> {
+        val fitbit = e.days.associate { it.date to it.burned?.let { b -> b / e.k } }
+        val net = e.days.filter { it.logged }.associate { it.date to (it.net ?: 0).toDouble() }
         val out = HashMap<LocalDate, Int>()
         var d = today.minusDays(days)
         while (d <= today) {
             val recent = (1L..14L).mapNotNull { fitbit[d.minusDays(it)] }.sorted()
             val typical = e.k * (if (recent.size >= 5) recent[recent.size / 2] else e.typicalFitbit)
-            val diff = fitbit[d.minusDays(1)]?.let { e.k * it - typical }?.takeIf { kotlin.math.abs(it) >= 100 } ?: 0.0
-            out[d] = (typical + diff.coerceIn(-500.0, 1000.0) - basePlan(d)).roundToInt()
+            val owed = PAYBACK.withIndex().sumOf { (i, w) -> w * (net[d.minusDays(i + 1L)] ?: 0.0) }
+            out[d] = (typical - owed.coerceIn(-1000.0, 700.0) - basePlan(d)).roundToInt()
             d = d.plusDays(1)
         }
         return out
     }
+    private val PAYBACK = listOf(0.6, 0.25, 0.1, 0.05)
 
     data class DayNet(val date: LocalDate, val net: Int?, val burned: Int?, val logged: Boolean, val trendKg: Double?, val scaleKg: Double?)
 

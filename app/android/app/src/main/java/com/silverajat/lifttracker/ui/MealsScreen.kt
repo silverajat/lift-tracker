@@ -149,7 +149,7 @@ fun MealsScreen(hub: HubViewModel, startOnLog: Boolean = false) {
                         Text(if (date == today) "Today" else date.format(dateFmt), style = MaterialTheme.typography.headlineMedium)
                     }
                     if (date == today) Text(date.format(dateFmt), color = C.Muted)
-                    if (kotlin.math.abs(adjusted) >= 50) Text("Plan %+d kcal for your activity".format(adjusted), color = C.Muted,
+                    if (kotlin.math.abs(adjusted) >= 50) Text("Plan %+d kcal to keep you even".format(adjusted), color = C.Muted,
                         style = MaterialTheme.typography.labelMedium)
                 }
                 IconButton(onClick = { hub.setDate(date.plusDays(1)) }, enabled = date < today) {

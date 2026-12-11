@@ -356,9 +356,8 @@ class HubViewModel(app: Application) : AndroidViewModel(app) {
     val fuel: StateFlow<Int> = _fuel
 
     private fun setFuel(e: com.silverajat.lifttracker.health.Energy.Result, today: LocalDate) {
-        val fitbit = _days.value.mapNotNull { d -> d.kcalTotal?.takeIf { it > 1000 && d.date < today }?.let { d.date to it } }.toMap()
         com.silverajat.lifttracker.meals.ActivityFuel.set(
-            com.silverajat.lifttracker.health.Energy.planGaps(e, fitbit, today, { com.silverajat.lifttracker.meals.MealPlan.baseTotal(it) }))
+            com.silverajat.lifttracker.health.Energy.planGaps(e, today, { com.silverajat.lifttracker.meals.MealPlan.baseTotal(it) }))
         _fuel.value = com.silverajat.lifttracker.meals.ActivityFuel.version()
     }
 
