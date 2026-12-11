@@ -108,14 +108,15 @@ fun LazyListScope.netItems(a: Analysis.Result?, todayEntries: List<MealEntry>, g
                 e.trendKgPerWeek?.let { k ->
                     Text("Trend ${"%.1f".format(e.trendKg)} kg, ${"%+.2f".format(k)} kg/week over 2 weeks", style = MaterialTheme.typography.titleMedium)
                 }
-                if (e.avgNet != null && e.scaleNet != null) {
+                if (e.scaleSet && e.avgNet != null && e.scaleNet != null) {
+                    // burn is set from the last 4 weeks, so over 4 weeks logs and scale match; over 2 they can differ
+                    Text("Last 2 weeks: scale ${signedKcal(e.scaleNet)} a day, logs ${signedKcal(e.avgNet)} a day.", style = MaterialTheme.typography.bodyLarge)
+                    e.scaleNet4w?.let { Text("Last 4 weeks: ${signedKcal(it)} a day, scale and logs the same.", style = MaterialTheme.typography.bodyLarge) }
+                } else if (e.avgNet != null && e.scaleNet != null) {
                     val diff = e.avgNet - e.scaleNet
                     Text("Your logs say ${signedKcal(e.avgNet)} a day; the scale says ${signedKcal(e.scaleNet)}.", style = MaterialTheme.typography.bodyLarge)
                     Text(when {
                         abs(diff) <= 200 -> "They agree ✓"
-                        // with burn set from the scale's last 4 weeks, a gap here is the last 2 weeks moving faster or slower
-                        e.scaleSet && diff < 0 -> "The last 2 weeks gained faster than the last 4. A quick jump is often water after big or salty meals, so burn follows it slowly."
-                        e.scaleSet -> "The last 2 weeks gained slower than the last 4, so burn follows it slowly."
                         diff < 0 -> "The scale shows more surplus than the logs: some meals may be missing, or portions are bigger than estimated."
                         else -> "The scale shows less surplus than the logs: portions may be smaller than estimated, or it's still settling."
                     }, color = if (abs(diff) <= 200) Recover else Yellow, style = MaterialTheme.typography.bodyMedium)

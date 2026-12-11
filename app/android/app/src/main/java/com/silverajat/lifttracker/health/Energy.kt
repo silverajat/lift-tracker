@@ -132,6 +132,8 @@ object Energy {
         val maintenance: Int? = null,
         /** Burn is scaled to [maintenance] (see estimate), not only corrected by the filter's k. */
         val scaleSet: Boolean = false,
+        /** The weight trend over the same 4 weeks [maintenance] uses, as kcal a day (logs agree with it by construction). */
+        val scaleNet4w: Int? = null,
         /** Your usual bedtime (minutes after midnight, can be > 1440 for after-midnight bedtimes) and time in bed. */
         val bedClock: Int = 23 * 60,
         val sleepMin: Int = 480,
@@ -262,6 +264,7 @@ object Energy {
             typicalFitbit = typicalFitbit,
             days = days, note = note,
             maintenance = maint, scaleSet = anchor != null,
+            scaleNet4w = out.takeLast(28).let { w -> w.firstOrNull { it.trendKg != null }?.trendKg?.let { t0 -> trendNow?.let { ((it - t0) * KCAL_PER_KG / w.size.coerceAtLeast(1)).roundToInt() } } },
             bedClock = bedClock, sleepMin = sleepLen,
         )
     }
