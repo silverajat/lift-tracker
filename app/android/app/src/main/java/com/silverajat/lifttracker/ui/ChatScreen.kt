@@ -145,7 +145,7 @@ private fun Bubble(user: Boolean, text: String) {
     Box(Modifier.fillMaxWidth(), contentAlignment = if (user) Alignment.CenterEnd else Alignment.CenterStart) {
         SelectionContainer {
             Text(
-                text,
+                if (user) androidx.compose.ui.text.AnnotatedString(text) else ChatMarkdown.render(text),
                 style = MaterialTheme.typography.bodyLarge,
                 modifier = Modifier.widthIn(max = 320.dp).clip(RoundedCornerShape(18.dp))
                     .background(if (user) C.Accent.copy(alpha = 0.22f) else C.Surface).padding(horizontal = 14.dp, vertical = 10.dp),
