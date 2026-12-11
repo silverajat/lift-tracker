@@ -80,22 +80,31 @@ object Energy {
     }
 
     /**
-     * Maintenance that follows activity and what you actually ate (11 Dec): for each of the last [days] days, the kcal
-     * the plan should add (+) or take off (-). The aim is a typical day lately (the Fitbit's median over the 14 days
-     * before, x k, so it settles to a new routine, like a holiday, within a week or two), minus what's still owed
-     * from the last few days: each logged day's net (eaten - burned, sport included) is paid back 60% the next day,
-     * 25% the day after, then 10% and 5%. So a big Sunday out and a football Monday roughly cancel by Tuesday, and
-     * a big day on its own is spread over the next few. Days without a full log count as even. The correction is
-     * held to -700..+1,000 a day.
+     * Maintenance that follows activity and what you actually ate (11-12 Dec): for each of the last [days] days, the
+     * kcal the plan should add (+) or take off (-).
+     *
+     * Burn is put on your scale's terms: once there's a scale maintenance (what you logged minus what the weight trend
+     * stored, last 4 weeks), each day's Fitbit burn is scaled so the last 4 weeks average exactly that. So if the scale
+     * says you're gaining on what you log (missed meals, bigger portions, a Fitbit that runs high), the aim comes down
+     * to match. Before that, the Fitbit is corrected by k.
+     *
+     * The aim is a typical day lately (the median of the 14 days before, so it settles to a new routine, like a holiday,
+     * within a week or two), minus what's still owed from the last few days: each logged day's net (eaten - burned, sport
+     * included) is paid back 60% the next day, 25% the day after, then 10% and 5%. So a big Sunday out and a football
+     * Monday roughly cancel by Tuesday, and a big day on its own is spread over the next few. Days without a full log
+     * count as even. The correction is held to -700..+1,000 a day.
      */
     fun planGaps(e: Result, today: LocalDate, basePlan: (LocalDate) -> Double, days: Long = 21): Map<LocalDate, Int> {
-        val fitbit = e.days.associate { it.date to it.burned?.let { b -> b / e.k } }
-        val net = e.days.filter { it.logged }.associate { it.date to (it.net ?: 0).toDouble() }
+        val fitbit = e.days.associate { it.date to (it.fitbit ?: e.typicalFitbit) }
+        val win = e.days.takeLast(28).map { it.fitbit ?: e.typicalFitbit }
+        val scale = e.maintenance?.let { m -> win.takeIf { it.size >= 14 }?.average()?.let { m / it } } ?: e.k
+        val eaten = e.days.filter { it.logged && it.net != null && it.burned != null }.associate { it.date to (it.net!! + it.burned!!).toDouble() }
+        val net = eaten.mapValues { (d, kcal) -> kcal - scale * fitbit.getValue(d) }
         val out = HashMap<LocalDate, Int>()
         var d = today.minusDays(days)
         while (d <= today) {
             val recent = (1L..14L).mapNotNull { fitbit[d.minusDays(it)] }.sorted()
-            val typical = e.k * (if (recent.size >= 5) recent[recent.size / 2] else e.typicalFitbit)
+            val typical = scale * (if (recent.size >= 5) recent[recent.size / 2] else e.typicalFitbit)
             val owed = PAYBACK.withIndex().sumOf { (i, w) -> w * (net[d.minusDays(i + 1L)] ?: 0.0) }
             out[d] = (typical - owed.coerceIn(-1000.0, 700.0) - basePlan(d)).roundToInt()
             d = d.plusDays(1)
@@ -104,7 +113,7 @@ object Energy {
     }
     private val PAYBACK = listOf(0.6, 0.25, 0.1, 0.05)
 
-    data class DayNet(val date: LocalDate, val net: Int?, val burned: Int?, val logged: Boolean, val trendKg: Double?, val scaleKg: Double?)
+    data class DayNet(val date: LocalDate, val net: Int?, val burned: Int?, val logged: Boolean, val trendKg: Double?, val scaleKg: Double?, val fitbit: Double? = null)
 
     data class Result(
         val k: Double,                  // real burn ÷ Fitbit burn
@@ -192,7 +201,7 @@ object Energy {
                 val npkk = pkk - gk * pwk
                 pww = npww; pwk = npwk; pkk = npkk
             }
-            out += DayNet(d, if (logged) (e!! - kk * f).roundToInt() else null, (kk * f).roundToInt(), logged, w, scale[d])
+            out += DayNet(d, if (logged) (e!! - kk * f).roundToInt() else null, (kk * f).roundToInt(), logged, w, scale[d], fitbitDays[d])
             // predict to tomorrow: W' = W + (eaten − k f)/ρ
             // dW'/dk: only a logged day says anything about k (an unlogged day is assumed in balance)
             val a = if (logged) -f / KCAL_PER_KG else 0.0

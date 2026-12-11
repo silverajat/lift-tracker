@@ -12,7 +12,8 @@ class FuelTest {
         trendKgPerWeek = 0.0, todayFitbitSoFar = null, typicalFitbit = 2200.0,
         days = (1L..20L).map { i -> tue.minusDays(i) }.reversed().map { d ->
             val n = nets[d]
-            Energy.DayNet(d, n ?: 0, 2200 + (if (d == tue.minusDays(1)) 500 else 0), n != null, 57.0, null)
+            val burn = 2200 + (if (d == tue.minusDays(1)) 500 else 0)
+            Energy.DayNet(d, n ?: 0, burn, n != null, 57.0, null, burn.toDouble())
         },
         note = "",
     )
@@ -28,6 +29,13 @@ class FuelTest {
         val g = Energy.planGaps(result(mapOf(tue.minusDays(1) to -500)), tue, { 2200.0 }, days = 1)
         assertEquals(300, g.getValue(tue))
         assertEquals(0, g.getValue(tue.minusDays(1)))
+    }
+
+    @Test fun scaleMaintenanceSetsTheAim() {
+        // logs say even, but the scale says maintenance is 1,900 on a Fitbit averaging ~2,225: the aim comes down
+        val r = result(emptyMap()).copy(maintenance = 1900)
+        val g = Energy.planGaps(r, tue, { 2200.0 }, days = 0)
+        assertEquals(1900.0 / ((19 * 2200.0 + 2700) / 20) * 2200 - 2200, g.getValue(tue).toDouble(), 2.0)
     }
 
     @Test fun aBigDayIsPaidBackOverDays() {
