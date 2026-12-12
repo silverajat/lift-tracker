@@ -124,15 +124,17 @@ object Energy {
     private val PAYBACK = listOf(0.6, 0.25, 0.1, 0.05)
 
     /**
-     * The weight range to hold (12 Dec: 56.5-57.5 kg). Inside it the plan is plain maintenance; outside it, the plan
-     * aims to close the gap to the nearest edge over about 2 weeks (7,700 kcal a kg), at most 300 kcal a day, judged on
-     * the weight trend, not single weigh-ins.
+     * The weight range to hold (12 Dec: 56.5-57.5 kg), steered toward its middle on the weight trend (not single
+     * weigh-ins): inside the range the plan closes the gap to 57.0 over about 3 weeks, outside it over about 2
+     * (7,700 kcal a kg), at most 300 kcal a day. So a gain shows up in the plan before it reaches the edge: at 57.4,
+     * about 150 less a day.
      */
     val RANGE_KG = 56.5..57.5
     fun rangeNudge(trendKg: Double?): Double {
         val t = trendKg ?: return 0.0
-        val edge = t.coerceIn(RANGE_KG.start, RANGE_KG.endInclusive)
-        return ((edge - t) * KCAL_PER_KG / 14).coerceIn(-300.0, 300.0)
+        val mid = (RANGE_KG.start + RANGE_KG.endInclusive) / 2
+        val days = if (t in RANGE_KG) 21 else 14
+        return ((mid - t) * KCAL_PER_KG / days).coerceIn(-300.0, 300.0)
     }
 
     data class DayNet(val date: LocalDate, val net: Int?, val burned: Int?, val logged: Boolean, val trendKg: Double?, val scaleKg: Double?, val fitbit: Double? = null)

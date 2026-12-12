@@ -39,12 +39,12 @@ class FuelTest {
     }
 
     @Test fun weightRange() {
-        assertEquals(0.0, Energy.rangeNudge(57.4), 0.01)
-        assertEquals(-275.0, Energy.rangeNudge(58.0), 0.5)     // 0.5 kg over: -275 a day, ~2 weeks
-        assertEquals(-300.0, Energy.rangeNudge(59.0), 0.01)    // capped
-        assertEquals(165.0, Energy.rangeNudge(56.2), 0.5)
+        assertEquals(0.0, Energy.rangeNudge(57.0), 0.01)
+        assertEquals(-146.7, Energy.rangeNudge(57.4), 0.5)     // inside, toward 57.0 over 3 weeks
+        assertEquals(-300.0, Energy.rangeNudge(58.0), 0.01)    // outside: 2 weeks, capped
+        assertEquals(220.0, Energy.rangeNudge(56.6), 0.5)
         val g = Energy.planGaps(result(emptyMap()).copy(trendKg = 58.0), tue, { 2200.0 }, days = 0)
-        assertEquals(-275, g.getValue(tue))
+        assertEquals(-300, g.getValue(tue))
     }
 
     @Test fun aBigDayIsPaidBackOverDays() {
