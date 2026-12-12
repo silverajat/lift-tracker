@@ -520,7 +520,7 @@ object MealPlan {
             fruits.forEachIndexed { i, f -> add(PlannedItem(Slot.YOGHURT, f, optional = i > 0)) }
             add(PlannedItem(Slot.SUPPLEMENTS, Foods.get("sleep_tea")))
             add(PlannedItem(Slot.SUPPLEMENTS, Foods.get("supplements")))
-            add(PlannedItem(Slot.SUPPLEMENTS, Foods.get("psyllium")))
+            // no psyllium since 12 Dec (he stopped taking it)
         }
     }
 
@@ -553,7 +553,7 @@ object MealPlan {
         Afternoon snack: 1 slice bread with 15 g honey, weighed (6 Dec; before that 25 g black cherry spread from 2 Dec, and 10 g peanut butter + 10 g honey before that), 30 g Weet-Bix Original on its own, weighed (added 28 Nov; 106 kcal, 3.7 g protein, 19.8 g carbs, 0.4 g fat, 3.9 g fibre).
         9 PM yoghurt bowl: 30 g Weet-Bix Original crushed in, weighed, just before eating (replaced the 50 g Red Tractor protein clusters on 28 Nov, which had 10 g fat) + 125 g Marigold mixed berries non-fat yoghurt + fruit (Mon 2 kiwis, Tue 125 g blueberries, Wed 1 cup apple/orange/guava, Thu 2 kiwis, Fri 125 g blueberries, Sat 1 cup guava, Sun 1 cup mango).
         10 PM supplements: NOW L-OptiZinc 30 mg, NOW magnesium glycinate 200 mg, NOW D3/K2 1,000 IU + 45 mcg, NOW Ultra Omega-3 500 mg EPA + 250 mg DHA.
-        Psyllium husk 5 g once daily around a low-fibre meal with water. Honey 35 g/day (20 g breakfast, 15 g afternoon). No peanut butter since 2 Dec. Twinings Sleep tea (camomile, passionflower, caffeine-free) every night with the 10 PM supplements, from 2 Dec. Coconut water 250 ml on waking.
+        No psyllium (stopped 12 Dec). Honey 35 g/day (20 g breakfast, 15 g afternoon). No peanut butter since 2 Dec. Twinings Sleep tea (camomile, passionflower, caffeine-free) every night with the 10 PM supplements, from 2 Dec. Coconut water 250 ml on waking.
         Going out: Meiji 30 g protein drink, skip afternoon snack, enjoy dessert. Lab days: no unnecessary snacking, konjac jelly if needed, no candy or gum.
         Monitor morning weight and compare completed 7-day averages. Review: compare 7-day averages, strength progression, recovery, hunger; if gaining too fast, small calorie cut (peanut butter is already gone since 2 Dec; next would be the second slice of bread or the honey); if on track, keep the plan. Give any change two weeks before judging it.
     """.trimIndent()

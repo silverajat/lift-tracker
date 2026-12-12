@@ -226,7 +226,7 @@ object Weekly {
         val stalled = a.exercises.filter { t -> lifts.any { it.name == t.name } && (t.changePct ?: 1.0) <= 0.0 }.map { it.name }
         if (stalled.size >= 2) next += "Not moving yet: ${stalled.take(3).joinToString(", ")}. Add a rep per set before adding weight."
         if (fullDays.size >= 3 && eatenW.map { it.fibre }.average() < targetsW.map { it.fibre }.average() * 0.85)
-            next += "Fibre ${eatenW.map { it.fibre }.average().roundToInt()} g vs ${targetsW.map { it.fibre }.average().roundToInt()} g: add a fruit or a scoop of psyllium."
+            next += "Fibre ${eatenW.map { it.fibre }.average().roundToInt()} g vs ${targetsW.map { it.fibre }.average().roundToInt()} g: add a fruit or more vegetables."
         if (next.isEmpty()) next += "Nothing to fix: keep the same plan."
 
         // ---- headline -----------------------------------------------------------------------------------
