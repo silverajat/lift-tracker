@@ -206,8 +206,6 @@ object Energy {
         val trendKg: Double?,           // today's trend weight
         val trendKgPerWeek: Double?,    // trend slope over the last 14 days
         val todayFitbitSoFar: Double?,
-        /** Minute of the day today's Fitbit figure was read at (null: assume now). */
-        val todayReadMin: Int? = null,
         val typicalFitbit: Double,      // the Fitbit's median day
         val days: List<DayNet>,         // oldest first, up to [DAYS]
         val note: String,
@@ -220,6 +218,8 @@ object Energy {
         /** Your usual bedtime (minutes after midnight, can be > 1440 for after-midnight bedtimes) and time in bed. */
         val bedClock: Int = 23 * 60,
         val sleepMin: Int = 480,
+        /** Minute of the day today's Fitbit figure was read at (null: assume now). */
+        val todayReadMin: Int? = null,
     ) {
         fun burned(fitbitKcal: Double) = (fitbitKcal * k).roundToInt()
         /**
