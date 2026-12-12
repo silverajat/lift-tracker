@@ -98,4 +98,25 @@ class MealPartsTest {
             assertEquals(70.0, m.day(d).single { it.food.id == "home_bowl" }.food.amounts.getValue("rice"), 0.01)
         } finally { m.home = false; fuel.set(emptyMap()) }
     }
+
+    @Test fun restOfPlanCountsSubstitutesOnce() {
+        val m = com.silverajat.lifttracker.meals.MealPlan
+        val d = java.time.LocalDate.of(2026, 12, 14)   // a Monday: kiwi in the bowl
+        val e = com.silverajat.lifttracker.health.Energy.Result(k = 1.0, kSd = 0.05, confidence = 80, fitbitOffPct = 0,
+            avgNet = null, scaleNet = null, trendKg = 57.0, trendKgPerWeek = 0.0, todayFitbitSoFar = null,
+            typicalFitbit = 2200.0, days = emptyList(), note = "")
+        fun entry(slot: com.silverajat.lifttracker.meals.Slot, id: String?) = com.silverajat.lifttracker.meals.MealEntry(
+            id ?: "x", d, slot, id, id ?: "photo", if (id != null) Foods.get(id).macros else com.silverajat.lifttracker.meals.Macros(400.0, 10.0, 60.0, 10.0), 0)
+        val now = java.time.LocalTime.of(10, 0)
+        val all = m.plannedTotal(d).kcal
+        // mango instead of the kiwi: the kiwi no longer counts, the rest of the bowl still does
+        val withMango = com.silverajat.lifttracker.health.Energy.today(e, listOf(entry(com.silverajat.lifttracker.meals.Slot.YOGHURT, "mango")), d, now)
+        val kiwi = m.day(d).first { it.slot == com.silverajat.lifttracker.meals.Slot.YOGHURT && it.food.id == "kiwi2" }.food.macros.kcal
+        val restMango = withMango.endOfDay + e.burnedToday(600) - Foods.get("mango").macros.kcal
+        assertEquals(all - kiwi, restMango, 1.0)
+        // a photo breakfast stands in for the whole planned breakfast
+        val photo = com.silverajat.lifttracker.health.Energy.today(e, listOf(entry(com.silverajat.lifttracker.meals.Slot.BREAKFAST, null)), d, now)
+        val breakfast = m.day(d).filter { it.slot == com.silverajat.lifttracker.meals.Slot.BREAKFAST && !it.optional }.sumOf { it.food.macros.kcal }
+        assertEquals(all - breakfast, photo.endOfDay + e.burnedToday(600) - 400.0, 1.0)
+    }
 }

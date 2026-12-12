@@ -88,6 +88,22 @@ class FuelTest {
         return nets to kg
     }
 
+    @Test fun theTrimFloorDoesntWindUp() {
+        // above the range (nudge -300) but the plan can't go under 2,000: eating that floor every day must not pile up
+        val start = tue
+        val log = ArrayList<Energy.DayNet>()
+        val aims = ArrayList<Int>()
+        for (i in 0 until 30) {
+            val d = start.plusDays(i.toLong())
+            val r = Energy.Result(k = 1.0, kSd = 0.05, confidence = 80, fitbitOffPct = 0, avgNet = null, scaleNet = null,
+                trendKg = 58.0, trendKgPerWeek = 0.0, todayFitbitSoFar = null, typicalFitbit = 2200.0, days = log.toList(), note = "")
+            val aim = Energy.planGaps(r, d, 0, planRange = { 2000.0..3000.0 }).getValue(d)
+            aims += aim
+            log += Energy.DayNet(d, aim - 2200, 2200, true, 58.0, 58.0, 2200.0)
+        }
+        assertTrue(aims.toString(), aims.all { it == 2000 })
+    }
+
     @Test fun aBigDayIsPaidBackInFull() {
         // the payback on its own (weight range held still): every kcal of a +1,000 day comes back off
         val (nets, _) = simulate(12, 57.0, weightFeedback = false) { if (it == 1) 1000 else 0 }

@@ -62,33 +62,33 @@ fun LazyListScope.netItems(a: Analysis.Result?, todayEntries: List<MealEntry>, g
         Card(Modifier.fillMaxWidth()) {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 SectionLabel("Net calories today")
-                // today's aim: the plan's (burn today, minus what's still owed from the last few days); the net it
-                // means for tonight is the target, so a planned payback day isn't called "under"
+                // food is judged against the plan (eat exactly the plan: on plan), and how today's burn differs from the
+                // burn the plan was built on is said separately: that part is what the next days pay back or give back
                 val nowMin = LocalTime.now().let { it.hour * 60 + it.minute }
-                val fuel = com.silverajat.lifttracker.meals.ActivityFuel
-                val aim = fuel.aim(today)
-                // the net today's aim asks for, against the burn the aim was built on (not a fresh projection)
-                val target = if (aim != null) Energy.aimNet(e, today, nowMin) else goal
+                val aim = com.silverajat.lifttracker.meals.ActivityFuel.aim(today)
+                val target = Energy.todayTarget(e, today, nowMin) ?: goal
+                val off = t.endOfDay - target            // = what you'll have eaten - the plan's aim
+                val burnDiff = if (aim != null) Energy.burnVsPlan(e, today, nowMin) else 0
                 Row(verticalAlignment = Alignment.Bottom) {
-                    Text(signedKcal(t.endOfDay), style = MaterialTheme.typography.displayMedium.merge(Tnum), color = netColor(t.endOfDay, target))
+                    Text(signedKcal(t.endOfDay), style = MaterialTheme.typography.displayMedium.merge(Tnum),
+                        color = if (todayEntries.isEmpty()) C.Muted else netColor(off, 0))
                     Text("  kcal", color = C.Muted, modifier = Modifier.padding(bottom = 10.dp))
                 }
-                Text(if (t.restOfPlan) "by tonight if you eat the rest of the plan (${signedKcal(t.soFar)} so far)"
-                    else if (todayEntries.isEmpty()) "nothing logged yet: this is just what you've burned"
+                Text(if (todayEntries.isEmpty()) "projected burn so far, nothing logged yet"
+                    else if (t.restOfPlan) "by tonight if you eat the rest of the plan (${signedKcal(t.soFar)} so far)"
                     else "by the end of the day (${signedKcal(t.soFar)} so far)",
                     style = MaterialTheme.typography.bodyMedium, color = C.Muted)
-                val off = t.endOfDay - target
-                val planOver = aim?.let { (com.silverajat.lifttracker.meals.MealPlan.plannedTotal(today).kcal - it).roundToInt() } ?: 0
                 Text(when {
                     todayEntries.isEmpty() -> aim?.let { "Today's plan: ${"%,d".format(it)} kcal." } ?: ""
                     abs(off) <= 150 && target < -150 -> "On plan ✓ a lighter day by design"
                     abs(off) <= 150 && target > 150 -> "On plan ✓ a bigger day by design"
                     abs(off) <= 150 -> "On plan ✓"
                     off < 0 -> "Eat about ${"%,d".format(-off)} more than the plan today."
-                    // the plan itself can be over the aim when the aim asks for more than it can trim in a day
-                    planOver > 150 && off <= planOver + 150 -> "The plan can only trim so much today: about ${"%,d".format(planOver)} carries to the next few days."
-                    else -> "${"%,d".format(off)} over today's aim: the next few days' plans take it off."
+                    else -> "${"%,d".format(off)} over today's plan: the next few days' plans take it off."
                 }, style = MaterialTheme.typography.bodyLarge, color = if (todayEntries.isEmpty()) C.Text else if (abs(off) <= 150) C.Done else netColor(off, 0))
+                if (todayEntries.isNotEmpty() && burnDiff < -150)
+                    Text("A quieter day than usual so far: about ${"%,d".format(-burnDiff)} comes off the next few days.",
+                        style = MaterialTheme.typography.bodyMedium, color = C.Muted)
             }
         }
     }

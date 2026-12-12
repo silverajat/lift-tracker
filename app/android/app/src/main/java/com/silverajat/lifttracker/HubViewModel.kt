@@ -280,10 +280,12 @@ class HubViewModel(app: Application) : AndroidViewModel(app) {
             val all = full || saved == null || saved.days.size < 20 || System.currentTimeMillis() - saved.fullMs > 24 * 3600_000L
             val fresh = withContext(Dispatchers.IO) { runCatching { health.days(if (all) FIRST_DAYS else 3, _hrMax.value) }.getOrDefault(emptyList()) }
             if (fresh.isEmpty() && _days.value.isNotEmpty()) { _healthState.value = HealthState.OK; return@launch }
-            val d = if (all || saved == null) fresh else cache.merge(saved.days, fresh)
+            // merged into the saved copy even on a full read, so a kind of data that failed to read keeps its history
+            val d = if (saved == null) fresh else cache.merge(saved.days, fresh)
             rawDays = d
             _days.value = ghOverlay(d)
-            withContext(Dispatchers.IO) { cache.save(d, all) }
+            // a full read only counts as done when calories came back
+            withContext(Dispatchers.IO) { cache.save(d, all && fresh.any { it.kcalTotal != null }) }
             // weigh-ins from a smart scale (via Google Health), one per day
             scaleWeights = withContext(Dispatchers.IO) { health.weights(70) }
                 .groupBy { it.first.atZone(zone).toLocalDate() }.map { (day, v) -> WeightEntry(day, v.minBy { it.first }.second, 0) }
@@ -362,11 +364,21 @@ class HubViewModel(app: Application) : AndroidViewModel(app) {
      * and the Net tab judges against the projection at the time it's shown; worked out at different times the two
      * disagreed (12 Dec: "156 carries" when nothing did).
      */
-    fun refreshFuel() { _analysis.value?.let { setFuel(it.energy, LocalDate.now()) } }
+    fun refreshFuel() {
+        // past midnight with the app open: a new day needs its own analysis and food log, not yesterday's
+        if (LocalDate.now(zone) != analysisDate) {
+            if (_date.value == analysisDate) _date.value = LocalDate.now(zone)   // the Food tab follows "today"
+            analysisDate = LocalDate.now(zone)
+            reloadMeals()   // re-reads today's log and re-runs the analysis
+            return
+        }
+        _analysis.value?.let { setFuel(it.energy, analysisDate) }
+    }
+    private var analysisDate: LocalDate = LocalDate.now()
 
     private fun setFuel(e: com.silverajat.lifttracker.health.Energy.Result, today: LocalDate) {
         com.silverajat.lifttracker.meals.ActivityFuel.set(
-            com.silverajat.lifttracker.health.Energy.planGaps(e, today))
+            com.silverajat.lifttracker.health.Energy.planGaps(e, today, planRange = { com.silverajat.lifttracker.meals.MealPlan.range(it) }))
         _fuel.value = com.silverajat.lifttracker.meals.ActivityFuel.version()
     }
 
@@ -377,6 +389,7 @@ class HubViewModel(app: Application) : AndroidViewModel(app) {
     fun refreshAnalysis() {
         viewModelScope.launch {
             val today = LocalDate.now(zone)
+            analysisDate = today
             _analysis.value = withContext(Dispatchers.Default) {
                 runCatching {
                     Analysis.run(_days.value, sessions.all(), meals.days(today.minusDays(60), today), allWeights(), today, zone, _goal.value)

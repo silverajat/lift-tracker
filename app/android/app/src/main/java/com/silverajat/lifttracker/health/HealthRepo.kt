@@ -191,6 +191,7 @@ class HealthRepo(private val context: Context) {
                 // day (or a resting HR the Fitbit revises as the day goes on) would move the score after waking
                 hrvMs = night(hrv[d], sleep[d]), spo2 = spo2[d], respRate = night(resp[d], sleep[d]), sleep = sleep[d],
                 nightHr = sleep[d]?.let { lowestInSleep(hr[d].orEmpty() + hr[d.minusDays(1)].orEmpty(), it) },
+                readMin = if (d == today) java.time.LocalTime.now(zone).let { it.hour * 60 + it.minute } else null,
                 workouts = workouts[d] ?: emptyList(),
                 load = hr[d]?.let { Scores.load(it, rhr[d], hrMax) },
                 skinTempC = skin[d], vo2max = vo2[d],

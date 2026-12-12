@@ -86,7 +86,7 @@ data class WidgetData(
                 strain = d?.strain?.strain,
                 strainTarget = d?.recovery?.let { Analysis.strainTarget(it.zone) }?.let { "${it.start.toInt()}-${it.endInclusive.toInt()}" },
                 sleepPct = d?.sleep?.performance, sleepMin = d?.sleep?.asleepMin,
-                net = t?.endOfDay, netGoal = Energy.aimNet(a.energy, today, now.hour * 60 + now.minute),
+                net = t?.endOfDay, netGoal = Energy.todayTarget(a.energy, today, now.hour * 60 + now.minute) ?: 0,
                 updated = "%d:%02d".format(now.hour, now.minute),
                 steps = days.lastOrNull { it.date == today }?.steps,
                 load = if (days.isNotEmpty()) wl.load else null, loadLow = wl.low, loadHigh = wl.high,
@@ -137,7 +137,7 @@ class HubWidget : GlanceAppWidget() {
                 val nc = if (w?.net == null || w.netGoal == null) muted
                     else if (abs(w.net - w.netGoal) <= 150) green else if (abs(w.net - w.netGoal) <= 400) yellow else red
                 Tile("Net kcal", w?.net?.let { (if (it > 0) "+" else if (it < 0) "−" else "") + "%,d".format(abs(it)) },
-                    w?.netGoal?.let { "goal " + (if (it > 0) "+" else "") + it } ?: "log food", nc)
+                    w?.netGoal?.let { "plan " + (if (it > 0) "+" else "") + it } ?: "log food", nc)
                 Gap()
                 Tile("Steps", w?.steps?.let { if (it >= 10_000) "%.1fk".format(it / 1000.0) else "%,d".format(it) },
                     w?.steps?.let { if (it >= 10_000) "10k done" else "${((10_000 - it) / 100.0).roundToInt() / 10.0}k to go" }, if ((w?.steps ?: 0) >= 10_000) green else chalk)

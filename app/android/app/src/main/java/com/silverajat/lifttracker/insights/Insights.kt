@@ -251,7 +251,7 @@ object Insights {
         if (entries.isEmpty()) return Insight("food-$date", Kind.FOOD, "🍽️ Nothing logged today",
             "Tap today's meals into the Food tab (a few seconds each) so your net calories count.", nowMs)
         val t = Energy.today(e, entries, date, now)
-        val goal = Energy.aimNet(e, date, now.hour * 60 + now.minute)   // the plan's net for today (0 = even)
+        val goal = Energy.todayTarget(e, date, now.hour * 60 + now.minute) ?: 0   // the net from eating exactly the plan
         val diff = t.endOfDay - goal
         val title = when {
             abs(diff) <= 150 -> pick(date.toString(), "🎯 Net ${signed(t.endOfDay)}: right on target", "🎯 On track: ${signed(t.endOfDay)} today")
@@ -290,7 +290,7 @@ object Insights {
             lines += "${s.day.title} day ✓ (${"%,d".format(v.roundToInt())} kg)."
         }
         // net
-        val goal = Energy.aimNet(a.energy, date, now.hour * 60 + now.minute)
+        val goal = Energy.todayTarget(a.energy, date, now.hour * 60 + now.minute) ?: 0
         if (entries.isNotEmpty()) {
             val t = Energy.today(a.energy, entries, date, now)
             lines += "Net ${signed(t.endOfDay)} vs the plan's ${signed(goal)}" + when {

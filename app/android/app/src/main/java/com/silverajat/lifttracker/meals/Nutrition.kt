@@ -418,6 +418,13 @@ object MealPlan {
         return adjust(base, aim - base.filter { !it.optional }.sumOf { it.food.macros.kcal })
     }
 
+    /** The lowest and highest day total the plan can reach on [date] (its trims and extras all the way). */
+    fun range(date: LocalDate): ClosedFloatingPointRange<Double> {
+        val base = baseDay(date)
+        fun total(gap: Double) = adjust(base, gap).filter { !it.optional }.sumOf { it.food.macros.kcal }
+        return total(-10_000.0)..total(10_000.0)
+    }
+
     /** Food the plan adds on a bigger day (more Weet-Bix, rotis, rice, a banana, bread and honey). */
     fun isExtra(id: String) = id.endsWith("_extra")
 

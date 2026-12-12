@@ -1,5 +1,6 @@
 package com.silverajat.lifttracker.ui
 
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -87,7 +88,12 @@ fun MealsScreen(hub: HubViewModel, startOnLog: Boolean = false) {
     val planHome by hub.planHome.collectAsStateWithLifecycle()
     val fuel by hub.fuel.collectAsStateWithLifecycle()
     // today's aim and the Net tab's verdict use the same time-of-day projection of today's burn: refresh both each minute
-    LaunchedEffect(Unit) { while (true) { hub.refreshFuel(); kotlinx.coroutines.delay(60_000) } }
+    val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    LaunchedEffect(owner) {
+        owner.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
+            while (true) { hub.refreshFuel(); kotlinx.coroutines.delay(60_000) }
+        }
+    }
     val plan = remember(date, date in sportDays, planHome, fuel) { MealPlan.day(date) }
     val adjusted = remember(date, planHome, fuel) { MealPlan.adjusted(date) }
 
@@ -152,7 +158,7 @@ fun MealsScreen(hub: HubViewModel, startOnLog: Boolean = false) {
                         Text(if (date == today) "Today" else date.format(dateFmt), style = MaterialTheme.typography.headlineMedium)
                     }
                     if (date == today) Text(date.format(dateFmt), color = C.Muted)
-                    if (kotlin.math.abs(adjusted) >= 50) Text("Plan %+d kcal to keep you even".format(adjusted), color = C.Muted,
+                    if (kotlin.math.abs(adjusted) >= 50) Text("Plan %+d kcal today".format(adjusted), color = C.Muted,
                         style = MaterialTheme.typography.labelMedium)
                 }
                 IconButton(onClick = { hub.setDate(date.plusDays(1)) }, enabled = date < today) {
@@ -174,7 +180,13 @@ fun MealsScreen(hub: HubViewModel, startOnLog: Boolean = false) {
                         ?: if (date == today) e.burnedToday(nowMin).toDouble()
                         else e.days.firstOrNull { it.date == date }?.burned?.toDouble() ?: (e.typicalFitbit * e.k)
                 }, goal)
-            MacroCard(MealStore.totals(entries), tg, date == today)
+            // with a plan aim the targets follow the plan itself: its trims and extras change carbs only, so fat's
+            // ceiling is never under what the plan holds (12 Dec final review: "Fat's over" fired on the plan as eaten)
+            val tgPlan = if (fuelAim == null) tg else MealPlan.plannedTotal(date).let { pm ->
+                val fat = maxOf(tg.fat, kotlin.math.ceil(pm.fat).toInt())
+                tg.copy(fat = fat, carbs = ((tg.kcal - tg.protein * 4 - fat * 9) / 4).coerceAtLeast(0))
+            }
+            MacroCard(MealStore.totals(entries), tgPlan, date == today)
         }
 
         // ---- the day's plan at a glance ----

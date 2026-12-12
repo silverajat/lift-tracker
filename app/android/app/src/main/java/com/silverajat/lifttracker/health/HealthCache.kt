@@ -45,6 +45,7 @@ class HealthCache(root: File) {
                 respRate = f.respRate ?: c.respRate, sleep = f.sleep ?: c.sleep, load = f.load ?: c.load,
                 skinTempC = f.skinTempC ?: c.skinTempC, vo2max = f.vo2max ?: c.vo2max, nightHr = f.nightHr ?: c.nightHr,
                 workouts = f.workouts.ifEmpty { c.workouts },
+                readMin = if (f.kcalTotal != null) f.readMin else c.readMin,
             )
         }
         val today = LocalDate.now()
@@ -75,6 +76,7 @@ class HealthCache(root: File) {
                 .apply { w.avgHr?.let { put("avg", it) }; w.maxHr?.let { put("max", it) }; w.trimp?.let { put("trimp", it) }; w.distanceKm?.let { put("km", it) } }
         }))
         d.nightHr?.let { put("nhr", it) }
+        d.readMin?.let { put("rmin", it) }
         d.load?.let { l -> put("load", JSONObject().put("t", l.trimp).put("m", l.moderateMin).put("v", l.vigorousMin).put("n", l.samples).put("z", JSONArray(l.zones))) }
     }
 
@@ -101,7 +103,7 @@ class HealthCache(root: File) {
             date = LocalDate.parse(o.getString("date")), steps = if (o.has("steps")) o.getLong("steps") else null,
             kcalTotal = dbl("kcal"), kcalActive = dbl("kcalA"), restingHr = int("rhr"), hrvMs = dbl("hrv"), spo2 = dbl("spo2"),
             respRate = dbl("resp"), sleep = sleep, workouts = workouts, load = load,
-            skinTempC = dbl("temp"), vo2max = dbl("vo2"), nightHr = int("nhr"),
+            skinTempC = dbl("temp"), vo2max = dbl("vo2"), nightHr = int("nhr"), readMin = int("rmin"),
         )
     }
 }

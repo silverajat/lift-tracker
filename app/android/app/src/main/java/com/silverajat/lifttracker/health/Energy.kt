@@ -70,14 +70,22 @@ object Energy {
         val min = now.hour * 60 + now.minute
         val burnedSoFar = e.todayFitbitSoFar?.let { it * e.k } ?: (e.typicalFitbit * e.k * min / 1440.0)
         // the rest of the plan: planned items not logged yet, item by item (logging the afternoon bread leaves its honey
-        // and Weet-Bix to come); a main counts as eaten once anything main is logged in its slot, its extras don't
+        // and Weet-Bix to come). Something logged in a slot that isn't on its plan (another dish, a photo, a custom
+        // entry) stands in for that slot's planned food, so it isn't counted twice; in the bowl, another fruit stands
+        // in for the planned fruit only. The plan's extras still count until logged.
         val mp = com.silverajat.lifttracker.meals.MealPlan
-        fun main(s: com.silverajat.lifttracker.meals.Slot) = s == com.silverajat.lifttracker.meals.Slot.LUNCH || s == com.silverajat.lifttracker.meals.Slot.DINNER
-        val rest = if (entries.isEmpty()) emptyList()
-            else mp.day(date).filter { p ->
-                !p.optional && entries.none { it.slot == p.slot && it.foodId == p.food.id } &&
-                    !(main(p.slot) && !mp.isExtra(p.food.id) && entries.any { it.slot == p.slot && (it.foodId == null || !mp.isExtra(it.foodId)) })
-            }
+        val plan = mp.day(date)
+        val fruits = mp.allFruits.toSet() + setOf("papaya", "pineapple")
+        fun covered(p: com.silverajat.lifttracker.meals.PlannedItem): Boolean {
+            val inSlot = entries.filter { it.slot == p.slot }
+            if (inSlot.any { it.foodId == p.food.id }) return true
+            if (mp.isExtra(p.food.id)) return false
+            val plannedIds = plan.filter { it.slot == p.slot }.map { it.food.id }.toSet()
+            val subs = inSlot.filter { it.foodId == null || it.foodId !in plannedIds }
+            return if (p.slot == com.silverajat.lifttracker.meals.Slot.YOGHURT) p.food.id in fruits && subs.any { it.foodId in fruits }
+                else subs.isNotEmpty()
+        }
+        val rest = if (entries.isEmpty()) emptyList() else plan.filter { !it.optional && !covered(it) }
         return TodayNet(
             soFar = (eaten - burnedSoFar).roundToInt(),
             endOfDay = (eaten + rest.sumOf { it.food.macros.kcal } - e.burnedToday(min)).roundToInt(),
@@ -103,7 +111,8 @@ object Energy {
      * out walking), today's aim adds it straight away; tomorrow then finds today on plan, so nothing is counted twice.
      */
     fun planGaps(e: Result, today: LocalDate, days: Long = 21,
-                 nowMin: Int = java.time.LocalTime.now().let { it.hour * 60 + it.minute }): Map<LocalDate, Int> {
+                 nowMin: Int = java.time.LocalTime.now().let { it.hour * 60 + it.minute },
+                 planRange: ((LocalDate) -> ClosedFloatingPointRange<Double>)? = null): Map<LocalDate, Int> {
         val fitbit = e.days.associate { it.date to (it.fitbit ?: e.typicalFitbit) }
         val net = e.days.filter { it.logged && it.net != null }.associate { it.date to it.net!!.toDouble() }
         val dev = HashMap<LocalDate, Double>()
@@ -113,10 +122,14 @@ object Energy {
             val owed = PAYBACK.withIndex().sumOf { (i, w) -> w * (dev[d.minusDays(i + 1L)] ?: 0.0) }.coerceIn(-1000.0, 700.0)
             val trend = if (d == today) e.trendKg else e.days.lastOrNull { it.date < d }?.trendKg
             val nudge = rangeNudge(trend)
-            if (d >= today.minusDays(days)) out[d] = (plannedBurn(e, fitbit, d, today, nowMin) - owed + nudge).roundToInt()
+            val pb = plannedBurn(e, fitbit, d, today, nowMin)
+            // the aim the plan can actually serve: past the most it can trim or add, the rest isn't owed again the next
+            // day (12 Dec final review: at the trim floor "owed" wound up to its cap on a day that was eaten as planned)
+            val aim = (pb - owed + nudge).let { a -> planRange?.invoke(d)?.let { a.coerceIn(it) } ?: a }
+            if (d >= today.minusDays(days)) out[d] = aim.roundToInt()
             // before the plan existed nothing was asked of a day, so it's judged against even: otherwise the range's
             // nudge would be "owed" for days nobody was told about, doubling it for the first few days
-            net[d]?.let { dev[d] = if (d < PLAN_FROM) it else it + owed - nudge }
+            net[d]?.let { dev[d] = if (d < PLAN_FROM) it else it - (aim - pb) }
             d = d.plusDays(1)
         }
         return out
@@ -149,6 +162,18 @@ object Energy {
      * [nowMin]). On a payback day that's below 0 on purpose, so the Today tab, widget, notifications and bars judge
      * against it instead of 0 (12 Dec review). 0 for a day without an aim.
      */
+    /**
+     * Today: the net you land on by eating exactly the plan, given today's projected burn so far. The verdict compares
+     * food with the plan (end of day minus this); how today's burn differs from a usual day is a separate matter that
+     * the next days' payback deals with ([burnVsPlan]).
+     */
+    fun todayTarget(e: Result, date: LocalDate, nowMin: Int): Int? =
+        com.silverajat.lifttracker.meals.ActivityFuel.aim(date)?.let { it - e.burnedToday(nowMin) }
+
+    /** Today's projected burn minus the burn today's aim was built on (below 0: a quieter day than usual). */
+    fun burnVsPlan(e: Result, date: LocalDate, nowMin: Int): Int =
+        (e.burnedToday(nowMin) - plannedBurn(e, date, nowMin)).roundToInt()
+
     fun aimNet(e: Result, date: LocalDate, nowMin: Int? = null): Int {
         if (date < PLAN_FROM) return 0   // nothing was asked of days before the plan
         val aim = com.silverajat.lifttracker.meals.ActivityFuel.aim(date) ?: return 0
@@ -181,6 +206,8 @@ object Energy {
         val trendKg: Double?,           // today's trend weight
         val trendKgPerWeek: Double?,    // trend slope over the last 14 days
         val todayFitbitSoFar: Double?,
+        /** Minute of the day today's Fitbit figure was read at (null: assume now). */
+        val todayReadMin: Int? = null,
         val typicalFitbit: Double,      // the Fitbit's median day
         val days: List<DayNet>,         // oldest first, up to [DAYS]
         val note: String,
@@ -206,9 +233,12 @@ object Energy {
             val avg = typicalFitbit / 1440
             val sl = sleepMin.coerceIn(300, 660)
             val awakeRate = (1440 - ASLEEP_RATE * sl) / (1440 - sl)
-            val left = (1440 - minutesNow).coerceAtLeast(0)
+            // the rest of the day from when today's figure was read (it covers up to then), not from now: between
+            // syncs the projection otherwise sank ~2 kcal a minute (12 Dec final review)
+            val from = todayReadMin?.coerceAtMost(minutesNow) ?: minutesNow
+            val left = (1440 - from).coerceAtLeast(0)
             // tonight's sleep before midnight (none if you usually go to bed after midnight)
-            val asleepLeft = if (bedClock >= 1440) 0 else (1440 - maxOf(bedClock, minutesNow)).coerceIn(0, left)
+            val asleepLeft = if (bedClock >= 1440) 0 else (1440 - maxOf(bedClock, from)).coerceIn(0, left)
             val rest = avg * (awakeRate * (left - asleepLeft) + ASLEEP_RATE * asleepLeft)
             return ((soFar + rest) * k).roundToInt()
         }
@@ -321,7 +351,7 @@ object Energy {
             avgNet = avgNet,
             scaleNet = slope?.let { (it * KCAL_PER_KG / 7).roundToInt() },
             trendKg = trendNow, trendKgPerWeek = slope,
-            todayFitbitSoFar = health[today]?.kcalTotal,
+            todayFitbitSoFar = health[today]?.kcalTotal, todayReadMin = health[today]?.readMin,
             typicalFitbit = typicalFitbit,
             days = days, note = note,
             maintenance = maint, scaleSet = anchor != null,

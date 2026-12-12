@@ -286,7 +286,8 @@ fun TodayContent(
         a?.energy?.let { e ->
             section("Net calories") {
                 val t = Energy.today(e, u.food, u.date, u.now)
-                val g = Energy.aimNet(e, u.date, u.now.hour * 60 + u.now.minute)
+                // the net you'd land on eating exactly today's plan
+                val g = Energy.todayTarget(e, u.date, u.now.hour * 60 + u.now.minute) ?: 0
                 Card(Modifier.fillMaxWidth(), onClick = onOpenNet) {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Row(verticalAlignment = Alignment.Bottom) {

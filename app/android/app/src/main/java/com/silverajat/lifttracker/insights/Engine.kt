@@ -233,8 +233,8 @@ object InsightEngine {
             }
             val full = saved == null || saved.days.size < 20 || System.currentTimeMillis() - saved.fullMs > 24 * 3600_000L
             val fresh = runCatching { health.days(if (full) com.silverajat.lifttracker.FIRST_DAYS else 3, hrMax) }.getOrDefault(emptyList())
-            val d = if (fresh.isEmpty()) saved?.days.orEmpty() else if (full || saved == null) fresh else hcache.merge(saved.days, fresh)
-            if (fresh.isNotEmpty()) hcache.save(d, full)
+            val d = if (fresh.isEmpty()) saved?.days.orEmpty() else if (saved == null) fresh else hcache.merge(saved.days, fresh)
+            if (fresh.isNotEmpty()) hcache.save(d, full && fresh.any { it.kcalTotal != null })
             daysCache = d
             return d
         }
@@ -249,7 +249,7 @@ object InsightEngine {
         suspend fun analysis() = Analysis.run(days(), sessions, meals.days(today.minusDays(60), today), weights(), today, zone, goalKg).also { a ->
             // the plan in notifications matches the app's (activity-matched maintenance)
             com.silverajat.lifttracker.meals.ActivityFuel.set(
-                com.silverajat.lifttracker.health.Energy.planGaps(a.energy, today))
+                com.silverajat.lifttracker.health.Energy.planGaps(a.energy, today, planRange = { com.silverajat.lifttracker.meals.MealPlan.range(it) }))
         }
 
         // Fitbit battery (Google Health, at most hourly): low, or not enough for the night
