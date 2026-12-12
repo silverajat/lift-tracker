@@ -94,6 +94,8 @@ object Energy {
      * Monday roughly cancel by Tuesday, and a big day on its own is spread over the next few. Days without a full log
      * count as even. The correction is held to -700..+1,000 a day.
      *
+     * Outside the weight range ([RANGE_KG]) it also nudges you back toward it (see [rangeNudge]).
+     *
      * Today also follows today: once the Fitbit shows you've burned 150+ more than a typical day by now (a morning
      * run, a day out walking), today's plan adds it straight away instead of tomorrow's. Tomorrow's payback then
      * finds today even, so nothing is counted twice.
@@ -113,12 +115,25 @@ object Energy {
             val owed = PAYBACK.withIndex().sumOf { (i, w) -> w * (net[d.minusDays(i + 1L)] ?: 0.0) }
             val busy = if (d == today && e.todayFitbitSoFar != null)
                 (e.burnedToday(nowMin) - e.k * e.typicalFitbit).takeIf { it >= 150 }?.coerceAtMost(1200.0) ?: 0.0 else 0.0
-            out[d] = (typical + busy - owed.coerceIn(-1000.0, 700.0) - basePlan(d)).roundToInt()
+            val trend = if (d == today) e.trendKg else e.days.lastOrNull { it.date < d }?.trendKg
+            out[d] = (typical + busy - owed.coerceIn(-1000.0, 700.0) + rangeNudge(trend) - basePlan(d)).roundToInt()
             d = d.plusDays(1)
         }
         return out
     }
     private val PAYBACK = listOf(0.6, 0.25, 0.1, 0.05)
+
+    /**
+     * The weight range to hold (12 Dec: 56.5-57.5 kg). Inside it the plan is plain maintenance; outside it, the plan
+     * aims to close the gap to the nearest edge over about 2 weeks (7,700 kcal a kg), at most 300 kcal a day, judged on
+     * the weight trend, not single weigh-ins.
+     */
+    val RANGE_KG = 56.5..57.5
+    fun rangeNudge(trendKg: Double?): Double {
+        val t = trendKg ?: return 0.0
+        val edge = t.coerceIn(RANGE_KG.start, RANGE_KG.endInclusive)
+        return ((edge - t) * KCAL_PER_KG / 14).coerceIn(-300.0, 300.0)
+    }
 
     data class DayNet(val date: LocalDate, val net: Int?, val burned: Int?, val logged: Boolean, val trendKg: Double?, val scaleKg: Double?, val fitbit: Double? = null)
 
