@@ -120,7 +120,8 @@ object Energy {
         var d = minOf(e.days.firstOrNull()?.date ?: today, today.minusDays(days))
         while (d <= today) {
             val owed = PAYBACK.withIndex().sumOf { (i, w) -> w * (dev[d.minusDays(i + 1L)] ?: 0.0) }.coerceIn(-1000.0, 700.0)
-            val trend = if (d == today) e.trendKg else e.days.lastOrNull { it.date < d }?.trendKg
+            // a past day's trend as it stood that day, after its morning weigh-in (what its aim was built on)
+            val trend = if (d == today) e.trendKg else (e.days.firstOrNull { it.date == d } ?: e.days.lastOrNull { it.date < d })?.trendKg
             val nudge = rangeNudge(trend)
             val pb = plannedBurn(e, fitbit, d, today, nowMin)
             // the aim the plan can actually serve: past the most it can trim or add, the rest isn't owed again the next
