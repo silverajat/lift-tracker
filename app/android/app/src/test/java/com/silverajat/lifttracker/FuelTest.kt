@@ -40,7 +40,14 @@ class FuelTest {
         val r = result(emptyMap(), trend = 57.4).let { r0 -> r0.copy(days = r0.days.filter { it.date < d }.map {
             if (it.date == d.minusDays(1)) it.copy(net = 200, logged = true) else it }) }
         val aim = Energy.planGaps(r, d, 0).getValue(d)
-        assertEquals((2200 - 0.6 * 200 + Energy.rangeNudge(57.4)).toInt(), aim, 1)
+        assertEquals(2200 - 0.6 * 200 + Energy.rangeNudge(57.4), aim.toDouble(), 1.0)
+    }
+
+    @Test fun aDayNotFollowedDoesntRunAway() {
+        // before the plan, nobody paid anything back: 60 days of +300 must not pile up into the cap
+        val d = LocalDate.of(2026, 12, 11)
+        val r = result(emptyMap()).let { r0 -> r0.copy(days = r0.days.filter { it.date < d }.map { it.copy(net = 300, logged = true) }) }
+        assertEquals(2200 - 300.0, Energy.planGaps(r, d, 0).getValue(d).toDouble(), 1.0)
     }
 
     @Test fun scaleFactorSetsTheAim() {

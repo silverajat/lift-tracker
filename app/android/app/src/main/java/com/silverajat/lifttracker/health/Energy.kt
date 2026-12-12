@@ -137,6 +137,7 @@ object Energy {
      * against it instead of 0 (12 Dec review). 0 for a day without an aim.
      */
     fun aimNet(e: Result, date: LocalDate, nowMin: Int? = null): Int {
+        if (date < PLAN_FROM) return 0   // nothing was asked of days before the plan
         val aim = com.silverajat.lifttracker.meals.ActivityFuel.aim(date) ?: return 0
         val burn = if (nowMin != null) e.burnedToday(nowMin) else e.days.firstOrNull { it.date == date }?.burned ?: return 0
         return aim - burn
