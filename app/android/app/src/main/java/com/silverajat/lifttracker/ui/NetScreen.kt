@@ -48,8 +48,8 @@ fun netColor(net: Int, goal: Int): Color = when {
 }
 
 /** The Net view (top of the Food tab). */
-fun LazyListScope.netItems(a: Analysis.Result?, todayEntries: List<MealEntry>, goalKg: Double, onWeight: () -> Unit = {},
-                           weights: List<com.silverajat.lifttracker.meals.WeightEntry> = emptyList()) {
+fun LazyListScope.netItems(a: Analysis.Result?, todayEntries: List<MealEntry>, goalKg: Double,
+                           weights: List<com.silverajat.lifttracker.meals.WeightEntry> = emptyList(), onWeight: () -> Unit = {}) {
     val e = a?.energy
     if (e == null) {
         item { Text("Working it out…", color = C.Muted) }
