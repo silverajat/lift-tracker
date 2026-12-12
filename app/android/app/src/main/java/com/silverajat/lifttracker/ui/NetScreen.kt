@@ -48,7 +48,8 @@ fun netColor(net: Int, goal: Int): Color = when {
 }
 
 /** The Net view (top of the Food tab). */
-fun LazyListScope.netItems(a: Analysis.Result?, todayEntries: List<MealEntry>, goalKg: Double, onWeight: () -> Unit = {}) {
+fun LazyListScope.netItems(a: Analysis.Result?, todayEntries: List<MealEntry>, goalKg: Double, onWeight: () -> Unit = {},
+                           weights: List<com.silverajat.lifttracker.meals.WeightEntry> = emptyList()) {
     val e = a?.energy
     if (e == null) {
         item { Text("Working it out…", color = C.Muted) }
@@ -119,9 +120,13 @@ fun LazyListScope.netItems(a: Analysis.Result?, todayEntries: List<MealEntry>, g
         Card(Modifier.fillMaxWidth()) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 SectionLabel("Checked against the scale")
-                if (e.trendKg != null && e.days.any { it.scaleKg != null }) WeightChart(e.days.takeLast(42))
+                // the same weight trend as the weight cards (and the one the plan's range steers)
+                val shown = com.silverajat.lifttracker.health.WeightTrend.points(weights.sortedBy { it.date }).associate { it.date to it.trend }
+                val trendNow = a.weight.trendKg ?: e.trendKg
+                if (trendNow != null && e.days.any { it.scaleKg != null })
+                    WeightChart(e.days.takeLast(42).map { d -> d.copy(trendKg = shown[d.date] ?: d.trendKg) })
                 e.trendKgPerWeek?.let { k ->
-                    Text("Trend ${"%.1f".format(e.trendKg)} kg, ${"%+.2f".format(k)} kg/week over 2 weeks", style = MaterialTheme.typography.titleMedium)
+                    Text("Trend ${"%.1f".format(trendNow)} kg, ${"%+.2f".format(k)} kg/week over 2 weeks", style = MaterialTheme.typography.titleMedium)
                 }
                 if (e.scaleSet && e.avgNet != null && e.scaleNet != null) {
                     // kcal a day: burn is set from the last 4 weeks, so those two agree; the last 2 can differ

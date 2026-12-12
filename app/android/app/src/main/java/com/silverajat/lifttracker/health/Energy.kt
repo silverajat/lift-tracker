@@ -112,7 +112,8 @@ object Energy {
      */
     fun planGaps(e: Result, today: LocalDate, days: Long = 21,
                  nowMin: Int = java.time.LocalTime.now().let { it.hour * 60 + it.minute },
-                 planRange: ((LocalDate) -> ClosedFloatingPointRange<Double>)? = null): Map<LocalDate, Int> {
+                 planRange: ((LocalDate) -> ClosedFloatingPointRange<Double>)? = null,
+                 trendOf: ((LocalDate) -> Double?)? = null): Map<LocalDate, Int> {
         val fitbit = e.days.associate { it.date to (it.fitbit ?: e.typicalFitbit) }
         val net = e.days.filter { it.logged && it.net != null }.associate { it.date to it.net!!.toDouble() }
         val dev = HashMap<LocalDate, Double>()
@@ -121,7 +122,9 @@ object Energy {
         while (d <= today) {
             val owed = PAYBACK.withIndex().sumOf { (i, w) -> w * (dev[d.minusDays(i + 1L)] ?: 0.0) }.coerceIn(-1000.0, 700.0)
             // a past day's trend as it stood that day, after its morning weigh-in (what its aim was built on)
-            val trend = if (d == today) e.trendKg else (e.days.firstOrNull { it.date == d } ?: e.days.lastOrNull { it.date < d })?.trendKg
+            // the range steers the weight trend you see (WeightTrend, passed in by the app); the model's own trend if not
+            val trend = trendOf?.invoke(d)
+                ?: if (d == today) e.trendKg else (e.days.firstOrNull { it.date == d } ?: e.days.lastOrNull { it.date < d })?.trendKg
             val nudge = rangeNudge(trend)
             val pb = plannedBurn(e, fitbit, d, today, nowMin)
             // the aim the plan can actually serve: past the most it can trim or add, the rest isn't owed again the next

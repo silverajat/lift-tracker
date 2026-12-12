@@ -376,9 +376,14 @@ class HubViewModel(app: Application) : AndroidViewModel(app) {
     }
     private var analysisDate: LocalDate = LocalDate.now()
 
+    /** The weight trend each day (the same one the weight cards show), for the plan's weight range. */
+    private fun trendByDay(w: List<WeightEntry>, today: LocalDate): Map<LocalDate, Double> =
+        com.silverajat.lifttracker.health.WeightTrend.points(w.sortedBy { it.date }, today).associate { it.date to it.trend }
+
     private fun setFuel(e: com.silverajat.lifttracker.health.Energy.Result, today: LocalDate) {
         com.silverajat.lifttracker.meals.ActivityFuel.set(
-            com.silverajat.lifttracker.health.Energy.planGaps(e, today, planRange = { com.silverajat.lifttracker.meals.MealPlan.range(it) }))
+            com.silverajat.lifttracker.health.Energy.planGaps(e, today, planRange = { com.silverajat.lifttracker.meals.MealPlan.range(it) },
+                trendOf = trendByDay(allWeights(), today)::get))
         _fuel.value = com.silverajat.lifttracker.meals.ActivityFuel.version()
     }
 

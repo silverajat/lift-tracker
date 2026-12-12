@@ -484,10 +484,10 @@ object Analysis {
     }
 
     fun weight(weights: List<WeightEntry>, today: LocalDate, goalKgPerWeek: Double = 0.0): WeightResult =
-        weightVerdict(weights, today, goalKgPerWeek).copy(trendKg = WeightTrend.now(weights.sortedBy { it.date }, today),
-            lastWeighIn = weights.filter { it.date <= today }.maxByOrNull { it.date })
+        WeightTrend.now(weights.sortedBy { it.date }, today).let { t -> weightVerdict(weights, today, goalKgPerWeek, t).copy(trendKg = t,
+            lastWeighIn = weights.filter { it.date <= today }.maxByOrNull { it.date }) }
 
-    private fun weightVerdict(weights: List<WeightEntry>, today: LocalDate, goalKgPerWeek: Double): WeightResult {
+    private fun weightVerdict(weights: List<WeightEntry>, today: LocalDate, goalKgPerWeek: Double, trendNow: Double? = null): WeightResult {
         val weeks = MealStore.weekAverages(weights, today).filter { it.days >= 3 }
         val last = weeks.getOrNull(0)
         val prev = weeks.getOrNull(1)
@@ -507,7 +507,7 @@ object Analysis {
         // rate against 0 (12 Dec review: "gaining, the plan trims" while the plan was adding to climb back into range)
         val range = Energy.RANGE_KG
         val mid = (range.start + range.endInclusive) / 2
-        val at = last.avgKg
+        val at = trendNow ?: last.avgKg   // the trend the cards show and the plan steers
         val verdict = when {
             kotlin.math.abs(r) <= 0.15 && at in range -> "Holding steady (%+.2f kg a week, $what) in your %.1f-%.1f kg range".format(r, range.start, range.endInclusive)
             kotlin.math.abs(at - mid) <= 0.15 -> "%+.2f kg a week ($what), at %.1f kg: the plan holds you here".format(r, mid)

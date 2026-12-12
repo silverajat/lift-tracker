@@ -144,7 +144,7 @@ fun MealsScreen(hub: HubViewModel, startOnLog: Boolean = false) {
             }
         }
         if (view == 0) {
-            netItems(analysis, todayEntries, goal, onWeight = { weightOpen = true })
+            netItems(analysis, todayEntries, goal, onWeight = { weightOpen = true }, weights = weights)
             return@LazyColumn
         }
         item {
