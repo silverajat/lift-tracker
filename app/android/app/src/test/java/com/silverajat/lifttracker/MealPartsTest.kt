@@ -79,4 +79,18 @@ class MealPartsTest {
             assertEquals(614.0 + 102.0, Foods.withAmounts(Foods.base("home_dal_bowl")!!, mapOf("roti" to 3.0)).macros.kcal, 1.0)
         } finally { mp.home = false }
     }
+
+    @Test fun homeDinnerRiceTrimsByTheGram() {
+        val m = com.silverajat.lifttracker.meals.MealPlan
+        val fuel = com.silverajat.lifttracker.meals.ActivityFuel
+        val d = java.time.LocalDate.of(2026, 12, 15)
+        m.home = true
+        try {
+            val base = m.plannedTotal(d).kcal
+            fuel.set(mapOf(d to -250))   // no makhana (-104), no breakfast honey (-66), then ~80 off the rice
+            val bowl = m.day(d).single { it.food.id == "home_bowl" }.food
+            assertTrue(bowl.amounts.getValue("rice") in 55.0..70.0)
+            assertEquals(-250.0, m.plannedTotal(d).kcal - base, 20.0)
+        } finally { m.home = false; fuel.set(emptyMap()) }
+    }
 }

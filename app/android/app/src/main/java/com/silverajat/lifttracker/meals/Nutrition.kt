@@ -446,7 +446,9 @@ object MealPlan {
             val i = at(slot, id); if (i < 0) return
             val f = out[i].food
             val cur = amount(f, part)
-            val perG = Foods.withAmounts(Foods.base(id)!!, mapOf(part to 1.0)).macros.kcal
+            // kcal per gram of just this part (a bowl's rice, not the whole bowl)
+            val perG = Foods.withAmounts(f, f.amounts + (part to cur + 1)).macros.kcal - f.macros.kcal
+            if (perG <= 0) return
             val to = (Math.round((cur + g / perG) / 5.0) * 5.0).coerceIn(floor, cur)
             if (to == cur) return
             g += f.macros.kcal

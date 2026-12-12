@@ -77,12 +77,15 @@ fun LazyListScope.netItems(a: Analysis.Result?, todayEntries: List<MealEntry>, g
                     else "by the end of the day (${signedKcal(t.soFar)} so far)",
                     style = MaterialTheme.typography.bodyMedium, color = C.Muted)
                 val off = t.endOfDay - target
+                val planOver = aim?.let { (com.silverajat.lifttracker.meals.MealPlan.plannedTotal(today).kcal - it).roundToInt() } ?: 0
                 Text(when {
                     todayEntries.isEmpty() -> aim?.let { "Today's plan: ${"%,d".format(it)} kcal." } ?: ""
                     abs(off) <= 150 && target < -150 -> "On plan ✓ paying back ${"%,d".format(-target)} from the last few days"
                     abs(off) <= 150 && target > 150 -> "On plan ✓ eating back ${"%,d".format(target)} from the last few days"
                     abs(off) <= 150 -> "On plan ✓"
                     off < 0 -> "Eat about ${"%,d".format(-off)} more than the plan today."
+                    // the plan itself can be over the aim when the aim asks for more than it can trim in a day
+                    planOver > 150 && off <= planOver + 150 -> "The plan can only trim so much today: about ${"%,d".format(planOver)} carries to the next few days."
                     else -> "${"%,d".format(off)} over today's aim: the next few days' plans take it off."
                 }, style = MaterialTheme.typography.bodyLarge, color = if (todayEntries.isEmpty()) C.Text else if (abs(off) <= 150) C.Done else netColor(off, 0))
             }
