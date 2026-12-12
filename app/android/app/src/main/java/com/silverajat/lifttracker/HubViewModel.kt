@@ -357,6 +357,13 @@ class HubViewModel(app: Application) : AndroidViewModel(app) {
     /** Changes when the activity-matched plan does (see MealPlan.adjust). */
     val fuel: StateFlow<Int> = _fuel
 
+    /**
+     * Today's aim again with the time now (cheap: no new data read). Today's aim includes a projection of today's burn,
+     * and the Net tab judges against the projection at the time it's shown; worked out at different times the two
+     * disagreed (12 Dec: "156 carries" when nothing did).
+     */
+    fun refreshFuel() { _analysis.value?.let { setFuel(it.energy, LocalDate.now()) } }
+
     private fun setFuel(e: com.silverajat.lifttracker.health.Energy.Result, today: LocalDate) {
         com.silverajat.lifttracker.meals.ActivityFuel.set(
             com.silverajat.lifttracker.health.Energy.planGaps(e, today))

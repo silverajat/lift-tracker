@@ -30,6 +30,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -85,6 +86,8 @@ fun MealsScreen(hub: HubViewModel, startOnLog: Boolean = false) {
     val sportDays by hub.sportDays.collectAsStateWithLifecycle()
     val planHome by hub.planHome.collectAsStateWithLifecycle()
     val fuel by hub.fuel.collectAsStateWithLifecycle()
+    // today's aim and the Net tab's verdict use the same time-of-day projection of today's burn: refresh both each minute
+    LaunchedEffect(Unit) { while (true) { hub.refreshFuel(); kotlinx.coroutines.delay(60_000) } }
     val plan = remember(date, date in sportDays, planHome, fuel) { MealPlan.day(date) }
     val adjusted = remember(date, planHome, fuel) { MealPlan.adjusted(date) }
 
