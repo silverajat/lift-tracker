@@ -42,7 +42,8 @@ class FuelTest {
         assertEquals(0.0, Energy.rangeNudge(57.0), 0.01)
         assertEquals(-146.7, Energy.rangeNudge(57.4), 0.5)     // inside, toward 57.0 over 3 weeks
         assertEquals(-300.0, Energy.rangeNudge(58.0), 0.01)    // outside: 2 weeks, capped
-        assertEquals(220.0, Energy.rangeNudge(56.6), 0.5)
+        assertEquals(146.7, Energy.rangeNudge(56.6), 0.5)
+        assertEquals(300.0, Energy.rangeNudge(56.2), 0.01)
         val g = Energy.planGaps(result(emptyMap()).copy(trendKg = 58.0), tue, { 2200.0 }, days = 0)
         assertEquals(-300, g.getValue(tue))
     }
