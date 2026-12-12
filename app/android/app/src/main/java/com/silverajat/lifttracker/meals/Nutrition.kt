@@ -419,25 +419,44 @@ object MealPlan {
     fun baseTotal(date: LocalDate): Double = baseDay(date).filter { !it.optional }.sumOf { it.food.macros.kcal }
 
     /**
-     * Fills a gap with food you'd eat anyway, carbs only, protein and fat untouched; anything under half a step is
-     * left. Singapore, more: chicken rice for mixed rice (~+140), up to 60 g more Weet-Bix in the 9 PM bowl, another
-     * banana and another slice of bread with honey in the afternoon, then extra rice at dinner (up to ~+790 in all,
-     * for a sport-heavy term); less: no afternoon Weet-Bix, then no afternoon bread and honey. At home, more: the
-     * bigger rice bowl (+147), up to 3 more rotis, then another banana; less: no makhana, then no breakfast honey.
+     * Fills a gap with food you'd eat anyway, carbs only, protein and fat untouched, to within about 15 kcal: weighed
+     * foods change in 5 g steps (10 g of Weet-Bix instead of 30), counted ones (a banana, a roti) come or go whole.
      * Coconut water always stays.
+     *  - Singapore, less: afternoon Weet-Bix, then afternoon honey, the afternoon bread, the Weet-Bix in the 9 PM bowl,
+     *    then breakfast honey (up to ~-410). More: chicken rice for mixed rice (~+140), up to 60 g more Weet-Bix in the
+     *    bowl, another banana and another slice of bread with honey in the afternoon, then extra rice at dinner
+     *    (up to ~+790, for a sport-heavy term).
+     *  - Home, less: makhana, then breakfast honey, then dinner rice down to 55 g dry (up to ~-280). More: the bigger
+     *    rice bowl (+147), up to 3 more rotis, then another banana.
      */
     private fun adjust(items: List<PlannedItem>, gap: Double): List<PlannedItem> {
-        if (kotlin.math.abs(gap) < 50) return items
+        if (kotlin.math.abs(gap) < 15) return items
         var g = gap
         val out = items.toMutableList()
         fun kcal(id: String) = Foods.get(id).macros.kcal
+        fun at(slot: Slot, id: String) = out.indexOfFirst { it.slot == slot && it.food.id == id }
+        fun amount(f: Food, part: String) = f.amounts.ifEmpty { Foods.withAmounts(f, null).amounts }[part] ?: 0.0
         fun swap(from: String, to: String) {
             val i = out.indexOfFirst { it.food.id == from }
             if (i >= 0) { g -= kcal(to) - kcal(from); out[i] = out[i].copy(food = Foods.get(to)) }
         }
-        fun drop(slot: Slot, vararg ids: String) {
-            val gone = out.filter { it.slot == slot && it.food.id in ids }
-            if (gone.isNotEmpty()) { g += gone.sumOf { it.food.macros.kcal }; out.removeAll(gone) }
+        /** Weighed food: down by what's left of the gap, in 5 g steps, to [floor] (0 takes it off the plan). */
+        fun less(slot: Slot, id: String, part: String, floor: Double = 0.0) {
+            if (g > -7) return
+            val i = at(slot, id); if (i < 0) return
+            val f = out[i].food
+            val cur = amount(f, part)
+            val perG = Foods.withAmounts(Foods.base(id)!!, mapOf(part to 1.0)).macros.kcal
+            val to = (Math.round((cur + g / perG) / 5.0) * 5.0).coerceIn(floor, cur)
+            if (to == cur) return
+            g += f.macros.kcal
+            if (to <= 0.0) out.removeAt(i)
+            else { val nf = Foods.withAmounts(f, f.amounts + (part to to)); out[i] = out[i].copy(food = nf); g -= nf.macros.kcal }
+        }
+        /** Counted food: off the plan when at least half of it is over. */
+        fun drop(slot: Slot, id: String) {
+            val i = at(slot, id)
+            if (i >= 0 && g <= -out[i].food.macros.kcal / 2) { g += out[i].food.macros.kcal; out.removeAt(i) }
         }
         fun one(id: String, slot: Slot) {
             val k = kcal(id)
@@ -446,29 +465,35 @@ object MealPlan {
             out.add(if (i < 0) out.size else i + 1, PlannedItem(slot, Foods.get(id)))
             g -= k
         }
-        fun more(id: String, part: String, per: Double, max: Int, slot: Slot, after: String) {
-            val unit = kcal(id)
-            val n = (g / unit).roundToInt().coerceIn(0, max)
-            if (n == 0) return
-            val f = Foods.withAmounts(Foods.base(id)!!, mapOf(part to per * n))
+        /** Weighed extra, in 5 g steps up to [max] g; [step] > 5 for things counted whole. */
+        fun more(id: String, part: String, max: Double, slot: Slot, after: String, step: Double = 5.0) {
+            if (g < 7) return
+            val perUnit = Foods.withAmounts(Foods.base(id)!!, mapOf(part to 1.0)).macros.kcal
+            val n = (Math.round(g / perUnit / step) * step).coerceIn(0.0, max)
+            if (n <= 0.0) return
+            val f = Foods.withAmounts(Foods.base(id)!!, mapOf(part to n))
             val i = out.indexOfLast { it.food.id == after }.let { if (it < 0) out.indexOfLast { p -> p.slot == slot } else it }
             out.add(i + 1, PlannedItem(slot, f))
             g -= f.macros.kcal
         }
         if (home) {
             if (g >= 70) swap("home_bowl", "home_bowl_sport")
-            more("roti_extra", "roti", 1.0, 3, Slot.LUNCH, "home_dal_bowl")
+            more("roti_extra", "roti", 3.0, Slot.LUNCH, "home_dal_bowl", step = 1.0)
             one("banana_extra", Slot.SNACK)
-            if (g <= -kcal("makhana") / 2) drop(Slot.SNACK, "makhana")
-            if (g <= -kcal("honey20") / 2) drop(Slot.BREAKFAST, "honey20")
+            less(Slot.SNACK, "makhana", "g")
+            less(Slot.BREAKFAST, "honey20", "g")
+            less(Slot.DINNER, "home_bowl", "rice", floor = 55.0)
         } else {
             if (g >= 70) swap("mixed_rice", "chicken_rice")
-            more("weetbix_extra", "g", 30.0, 2, Slot.YOGHURT, "weetbix_bowl")
+            more("weetbix_extra", "g", 60.0, Slot.YOGHURT, "weetbix_bowl")
             one("banana_extra", Slot.SNACK)
             one("bread_honey_extra", Slot.SNACK)
             one("rice_extra", Slot.DINNER)
-            if (g <= -kcal("weetbix") / 2) drop(Slot.SNACK, "weetbix")
-            if (g <= -(kcal("bread") + kcal("honey15")) / 2) drop(Slot.SNACK, "bread", "honey15")
+            less(Slot.SNACK, "weetbix", "g")
+            less(Slot.SNACK, "honey15", "g")
+            drop(Slot.SNACK, "bread")
+            less(Slot.YOGHURT, "weetbix_bowl", "g")
+            less(Slot.BREAKFAST, "honey20", "g")
         }
         return out
     }

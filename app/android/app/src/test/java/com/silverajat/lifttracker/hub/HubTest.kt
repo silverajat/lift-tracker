@@ -48,7 +48,12 @@ class HubTest {
         assertTrue(small.none { it.slot == Slot.SNACK && it.food.id == "weetbix" })
         assertTrue(small.any { it.slot == Slot.SNACK && it.food.id == "bread" })
         assertTrue(small.any { it.food.id == "coconut_water" })
-        fuel.set(mapOf(tue to 30))
+        // a small gap trims a portion instead of nothing: 50 over -> 15 g of afternoon Weet-Bix instead of 30
+        fuel.set(mapOf(tue to -50))
+        val trim = MealPlan.day(tue).single { it.slot == Slot.SNACK && it.food.id == "weetbix" }
+        assertEquals(15.0, trim.food.amounts.getValue("g"), 0.01)
+        assertEquals(-50.0, MealPlan.plannedTotal(tue).kcal - base, 15.0)
+        fuel.set(mapOf(tue to 10))
         assertEquals(base, MealPlan.plannedTotal(tue).kcal, 0.1)
         fuel.set(emptyMap())
         assertEquals("blueberries", MealPlan.fruit(tue.dayOfWeek).single().id)
