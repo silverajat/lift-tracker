@@ -48,7 +48,7 @@ class FuelTest {
     }
 
     /** The loop over many days: eat the plan's aim (plus one-off surprises), burn a steady 2,200, track the weight. */
-    private fun simulate(days: Int, startKg: Double, surprise: (Int) -> Int): Pair<List<Int>, Double> {
+    private fun simulate(days: Int, startKg: Double, weightFeedback: Boolean = true, surprise: (Int) -> Int): Pair<List<Int>, Double> {
         val start = tue
         var kg = startKg
         val log = ArrayList<Energy.DayNet>()
@@ -56,7 +56,7 @@ class FuelTest {
         for (i in 0 until days) {
             val d = start.plusDays(i.toLong())
             val r = Energy.Result(k = 1.0, kSd = 0.05, confidence = 80, fitbitOffPct = 0, avgNet = null, scaleNet = null,
-                trendKg = kg, trendKgPerWeek = 0.0, todayFitbitSoFar = null, typicalFitbit = 2200.0, days = log.toList(), note = "")
+                trendKg = if (weightFeedback) kg else startKg, trendKgPerWeek = 0.0, todayFitbitSoFar = null, typicalFitbit = 2200.0, days = log.toList(), note = "")
             val aim = Energy.planGaps(r, d, 0).getValue(d)
             val net = aim + surprise(i) - 2200
             nets += net
@@ -67,7 +67,8 @@ class FuelTest {
     }
 
     @Test fun aBigDayIsPaidBackInFull() {
-        val (nets, _) = simulate(12, 57.0) { if (it == 1) 1000 else 0 }
+        // the payback on its own (weight range held still): every kcal of a +1,000 day comes back off
+        val (nets, _) = simulate(12, 57.0, weightFeedback = false) { if (it == 1) 1000 else 0 }
         assertEquals(0.0, nets.sum().toDouble(), 30.0)
     }
 
