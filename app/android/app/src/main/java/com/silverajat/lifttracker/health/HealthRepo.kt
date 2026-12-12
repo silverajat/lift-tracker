@@ -101,7 +101,10 @@ class HealthRepo(private val context: Context) {
                 client.aggregateGroupByPeriod(
                     AggregateGroupByPeriodRequest(
                         metrics = metrics,
-                        timeRangeFilter = TimeRangeFilter.between(first.atStartOfDay(), today.plusDays(1).atStartOfDay()),
+                        // up to now, not midnight: Health Connect fills gaps in total calories with resting burn, so a
+                        // range to midnight counted the rest of today's resting burn as already burned (12 Dec: ~+1,000
+                        // by 8 AM, which the plan then fed back as "extra burn" on top of the rest of the day)
+                        timeRangeFilter = TimeRangeFilter.between(first.atStartOfDay(), java.time.LocalDateTime.now(zone)),
                         timeRangeSlicer = Period.ofDays(1),
                     )
                 ).forEach { grp ->
