@@ -61,7 +61,8 @@ class FuelTest {
             val net = aim + surprise(i) - 2200
             nets += net
             kg += net / 7700.0
-            log += Energy.DayNet(d, net, 2200, true, kg, kg, 2200.0)
+            val t = if (weightFeedback) kg else startKg
+            log += Energy.DayNet(d, net, 2200, true, t, t, 2200.0)
         }
         return nets to kg
     }
