@@ -124,14 +124,13 @@ fun WeightDetail(weights: List<WeightEntry>, goalKgPerWeek: Double, onBack: () -
                     }
                     // the one-line answer: which way you're going, and whether that's the plan
                     (r14 ?: r28)?.let { r ->
-                        val off = r - goalKgPerWeek
+                        // the goal is the weight range: the meal plan steers the trend to its middle (Energy.rangeNudge)
+                        val range = com.silverajat.lifttracker.health.Energy.RANGE_KG
+                        val inRange = now.trend in range
                         val dir = when { r > 0.05 -> "Gaining %.2f kg a week".format(r); r < -0.05 -> "Losing %.2f kg a week".format(-r); else -> "Holding steady" }
-                        val vs = when {
-                            abs(off) <= 0.1 -> "right on your goal"
-                            off > 0 -> if (goalKgPerWeek > 0) "faster than your goal" else "above your goal"
-                            else -> if (goalKgPerWeek > 0) "slower than your goal" else "below your goal"
-                        }
-                        Text("$dir: $vs.", style = MaterialTheme.typography.titleMedium, color = if (abs(off) <= 0.1) Recover else Yellow)
+                        val vs = if (abs(now.trend - 57.0) <= 0.15 && abs(r) <= 0.15) "right on 57 ✓"
+                            else if (inRange) "in range, the plan is steering you to 57.0" else "outside your range, the plan is steering you to 57.0"
+                        Text("$dir: $vs.", style = MaterialTheme.typography.titleMedium, color = if (inRange) Recover else Yellow)
                     }
                 }
             }
@@ -176,18 +175,16 @@ fun WeightDetail(weights: List<WeightEntry>, goalKgPerWeek: Double, onBack: () -
                                 Column(Modifier.weight(1f)) {
                                     Text("Goal", style = MaterialTheme.typography.titleSmall)
                                 }
-                                Text(if (goalKgPerWeek == 0.0) "Maintain (recomp)" else "$goalWord kg/week", style = MaterialTheme.typography.titleMedium)
+                                Text("%.1f–%.1f kg".format(com.silverajat.lifttracker.health.Energy.RANGE_KG.start, com.silverajat.lifttracker.health.Energy.RANGE_KG.endInclusive),
+                                    style = MaterialTheme.typography.titleMedium)
                             }
-                            (r28 ?: r14)?.let { r ->
-                                Text("At this rate: %.1f kg in 4 weeks, %.1f kg in 8 weeks.".format(now.trend + r * 4, now.trend + r * 8),
-                                    style = MaterialTheme.typography.bodyLarge)
-                                val off = r - goalKgPerWeek
-                                Text(when {
-                                    abs(off) <= 0.1 -> "Right on your goal. Keep doing what you're doing."
-                                    off > 0 -> "%.2f kg a week faster than your goal: about %d kcal a day less, or more movement, would line it up.".format(off, (off * 7700 / 7).roundToInt())
-                                    else -> "%.2f kg a week behind your goal: about %d kcal a day more would line it up.".format(-off, (-off * 7700 / 7).roundToInt())
-                                }, style = MaterialTheme.typography.bodyMedium, color = if (abs(off) <= 0.1) Recover else Yellow)
-                            } ?: Text("Needs a week or two of weigh-ins for a rate.", style = MaterialTheme.typography.bodyMedium, color = C.Muted)
+                            // the meal plan already does the correcting: say what it's doing, not what you should change
+                            val nudge = com.silverajat.lifttracker.health.Energy.rangeNudge(now.trend).roundToInt()
+                            Text(when {
+                                abs(nudge) < 25 -> "Trend %.1f kg: the meal plan holds you here.".format(now.trend)
+                                nudge < 0 -> "Trend %.1f kg: the meal plan is about %d kcal a day lighter until you're back to 57.0.".format(now.trend, -nudge)
+                                else -> "Trend %.1f kg: the meal plan is about %d kcal a day bigger until you're back to 57.0.".format(now.trend, nudge)
+                            }, style = MaterialTheme.typography.bodyLarge)
                         }
                     }
                 }
