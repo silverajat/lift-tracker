@@ -118,7 +118,9 @@ object Energy {
             val busy = if (d == today && e.todayFitbitSoFar != null)
                 (e.burnedToday(nowMin) - typical).takeIf { it >= 150 }?.coerceAtMost(1200.0) ?: 0.0 else 0.0
             if (d >= today.minusDays(days)) out[d] = (typical + busy - owed + nudge).roundToInt()
-            net[d]?.let { dev[d] = it + owed - nudge }
+            // before the plan existed nothing was asked of a day, so it's judged against even: otherwise the range's
+            // nudge would be "owed" for days nobody was told about, doubling it for the first few days
+            net[d]?.let { dev[d] = if (d < PLAN_FROM) it else it + owed - nudge }
             d = d.plusDays(1)
         }
         return out
@@ -126,6 +128,8 @@ object Energy {
     private fun median(sorted: List<Double>) =
         if (sorted.size % 2 == 1) sorted[sorted.size / 2] else (sorted[sorted.size / 2 - 1] + sorted[sorted.size / 2]) / 2
     private val PAYBACK = listOf(0.6, 0.25, 0.1, 0.05)
+    /** The day this plan (payback of deviations and the weight range) started. */
+    private val PLAN_FROM: LocalDate = LocalDate.of(2026, 12, 12)
 
     /**
      * The net (eaten - burned) the plan aims for on [date]: its aim minus the burn (today, the projected burn at

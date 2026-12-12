@@ -34,6 +34,15 @@ class FuelTest {
         assertEquals(-(0.6 * -20 + 0.25 * 800).toInt(), gap(result(mapOf(sun to 800, mon to -500))))
     }
 
+    @Test fun daysBeforeThePlanArentOwedTheNudge() {
+        // 10 Dec, before the plan: +200 net at a 57.4 trend is owed as +200, not +200 plus the range's -147
+        val d = LocalDate.of(2026, 12, 11)
+        val r = result(emptyMap(), trend = 57.4).let { r0 -> r0.copy(days = r0.days.filter { it.date < d }.map {
+            if (it.date == d.minusDays(1)) it.copy(net = 200, logged = true) else it }) }
+        val aim = Energy.planGaps(r, d, 0).getValue(d)
+        assertEquals((2200 - 0.6 * 200 + Energy.rangeNudge(57.4)).toInt(), aim, 1)
+    }
+
     @Test fun scaleFactorSetsTheAim() {
         assertEquals(1760, Energy.planGaps(result(emptyMap(), k = 0.8), tue, 0).getValue(tue))
     }
