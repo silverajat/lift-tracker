@@ -67,7 +67,8 @@ fun LazyListScope.netItems(a: Analysis.Result?, todayEntries: List<MealEntry>, g
                 val nowMin = LocalTime.now().let { it.hour * 60 + it.minute }
                 val fuel = com.silverajat.lifttracker.meals.ActivityFuel
                 val aim = fuel.aim(today)
-                val target = aim?.let { it - e.burnedToday(nowMin) } ?: goal
+                // the net today's aim asks for, against the burn the aim was built on (not a fresh projection)
+                val target = if (aim != null) Energy.aimNet(e, today, nowMin) else goal
                 Row(verticalAlignment = Alignment.Bottom) {
                     Text(signedKcal(t.endOfDay), style = MaterialTheme.typography.displayMedium.merge(Tnum), color = netColor(t.endOfDay, target))
                     Text("  kcal", color = C.Muted, modifier = Modifier.padding(bottom = 10.dp))

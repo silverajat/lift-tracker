@@ -110,14 +110,10 @@ object Energy {
         val out = HashMap<LocalDate, Int>()
         var d = minOf(e.days.firstOrNull()?.date ?: today, today.minusDays(days))
         while (d <= today) {
-            val recent = (1L..14L).mapNotNull { fitbit[d.minusDays(it)] }.sorted()
-            val typical = e.k * (if (recent.size >= 5) median(recent) else e.typicalFitbit)
             val owed = PAYBACK.withIndex().sumOf { (i, w) -> w * (dev[d.minusDays(i + 1L)] ?: 0.0) }.coerceIn(-1000.0, 700.0)
             val trend = if (d == today) e.trendKg else e.days.lastOrNull { it.date < d }?.trendKg
             val nudge = rangeNudge(trend)
-            val busy = if (d == today && e.todayFitbitSoFar != null)
-                (e.burnedToday(nowMin) - typical).takeIf { it >= 150 }?.coerceAtMost(1200.0) ?: 0.0 else 0.0
-            if (d >= today.minusDays(days)) out[d] = (typical + busy - owed + nudge).roundToInt()
+            if (d >= today.minusDays(days)) out[d] = (plannedBurn(e, fitbit, d, today, nowMin) - owed + nudge).roundToInt()
             // before the plan existed nothing was asked of a day, so it's judged against even: otherwise the range's
             // nudge would be "owed" for days nobody was told about, doubling it for the first few days
             net[d]?.let { dev[d] = if (d < PLAN_FROM) it else it + owed - nudge }
@@ -125,6 +121,23 @@ object Energy {
         }
         return out
     }
+    /**
+     * The burn a day's aim is built on: a typical day lately (the Fitbit's median of the 14 days before, x k), plus,
+     * for today, the projected burn above that once it's 150+ (a morning run). The plan's net for a day is its aim
+     * minus this, so the Net tab, bars and notifications judge against the same burn the aim assumed (12 Dec: judging
+     * against the live projection instead showed "156 carries" on a day that was on plan).
+     */
+    fun plannedBurn(e: Result, date: LocalDate, nowMin: Int? = null): Double =
+        plannedBurn(e, e.days.associate { it.date to (it.fitbit ?: e.typicalFitbit) }, date, java.time.LocalDate.now(),
+            nowMin ?: java.time.LocalTime.now().let { it.hour * 60 + it.minute })
+    private fun plannedBurn(e: Result, fitbit: Map<LocalDate, Double>, d: LocalDate, today: LocalDate, nowMin: Int): Double {
+        val recent = (1L..14L).mapNotNull { fitbit[d.minusDays(it)] }.sorted()
+        val typical = e.k * (if (recent.size >= 5) median(recent) else e.typicalFitbit)
+        val busy = if (d == today && e.todayFitbitSoFar != null)
+            (e.burnedToday(nowMin) - typical).takeIf { it >= 150 }?.coerceAtMost(1200.0) ?: 0.0 else 0.0
+        return typical + busy
+    }
+
     private fun median(sorted: List<Double>) =
         if (sorted.size % 2 == 1) sorted[sorted.size / 2] else (sorted[sorted.size / 2 - 1] + sorted[sorted.size / 2]) / 2
     private val PAYBACK = listOf(0.6, 0.25, 0.1, 0.05)
@@ -139,8 +152,7 @@ object Energy {
     fun aimNet(e: Result, date: LocalDate, nowMin: Int? = null): Int {
         if (date < PLAN_FROM) return 0   // nothing was asked of days before the plan
         val aim = com.silverajat.lifttracker.meals.ActivityFuel.aim(date) ?: return 0
-        val burn = if (nowMin != null) e.burnedToday(nowMin) else e.days.firstOrNull { it.date == date }?.burned ?: return 0
-        return aim - burn
+        return (aim - plannedBurn(e, date, nowMin)).roundToInt()
     }
 
     /**

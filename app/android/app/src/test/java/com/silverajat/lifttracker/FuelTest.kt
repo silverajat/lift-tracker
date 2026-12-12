@@ -50,6 +50,11 @@ class FuelTest {
         assertEquals(2200 - 300.0, Energy.planGaps(r, d, 0).getValue(d).toDouble(), 1.0)
     }
 
+    @Test fun theDaysNetIsJudgedOnTheBurnItsAimAssumed() {
+        val r = result(emptyMap(), k = 0.9)
+        assertEquals(0.9 * 2200, Energy.plannedBurn(r, tue.minusDays(1)), 1.0)
+    }
+
     @Test fun scaleFactorSetsTheAim() {
         assertEquals(1760, Energy.planGaps(result(emptyMap(), k = 0.8), tue, 0).getValue(tue))
     }
