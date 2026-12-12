@@ -2,40 +2,40 @@ package com.silverajat.lifttracker
 
 import com.silverajat.lifttracker.health.Energy
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
 
 class FuelTest {
     private val tue = LocalDate.of(2026, 12, 15)
-    private fun result(nets: Map<LocalDate, Int>) = Energy.Result(
-        k = 1.0, kSd = 0.05, confidence = 80, fitbitOffPct = 0, avgNet = null, scaleNet = null, trendKg = 57.0,
+    private fun result(nets: Map<LocalDate, Int>, k: Double = 1.0, trend: Double = 57.0) = Energy.Result(
+        k = k, kSd = 0.05, confidence = 80, fitbitOffPct = 0, avgNet = null, scaleNet = null, trendKg = trend,
         trendKgPerWeek = 0.0, todayFitbitSoFar = null, typicalFitbit = 2200.0,
         days = (1L..20L).map { i -> tue.minusDays(i) }.reversed().map { d ->
             val n = nets[d]
             val burn = 2200 + (if (d == tue.minusDays(1)) 500 else 0)
-            Energy.DayNet(d, n ?: 0, burn, n != null, 57.0, null, burn.toDouble())
+            Energy.DayNet(d, n ?: 0, (k * burn).toInt(), n != null, trend, null, burn.toDouble())
         },
         note = "",
     )
-
-    @Test fun bigSundayAndSportMondayCancel() {
-        val sun = tue.minusDays(2); val mon = tue.minusDays(1)
-        // Sunday out: +800; Monday football: -500 (normal food, big burn)
-        val g = Energy.planGaps(result(mapOf(sun to 800, mon to -500)), tue, { 2200.0 }, days = 0)
-        assertEquals(0.6 * 500 - 0.25 * 800, g.getValue(tue).toDouble(), 1.0)   // +100: under a chicken-rice swap
-    }
+    private fun gap(r: Energy.Result, d: LocalDate = tue, days: Long = 0) = Energy.planGaps(r, tue, days).getValue(d) - (r.k * 2200).toInt()
 
     @Test fun sportOnItsOwnIsEatenBackMostlyNextDay() {
-        val g = Energy.planGaps(result(mapOf(tue.minusDays(1) to -500)), tue, { 2200.0 }, days = 1)
-        assertEquals(300, g.getValue(tue))
-        assertEquals(0, g.getValue(tue.minusDays(1)))
+        assertEquals(300, gap(result(mapOf(tue.minusDays(1) to -500))))
     }
 
-    @Test fun scaleMaintenanceSetsTheAim() {
-        // logs say even, but the scale says maintenance is 1,900 on a Fitbit averaging ~2,225: the aim comes down
-        val r = result(emptyMap()).copy(maintenance = 1900)
-        val g = Energy.planGaps(r, tue, { 2200.0 }, days = 0)
-        assertEquals(1900.0 / ((19 * 2200.0 + 2700) / 20) * 2200 - 2200, g.getValue(tue).toDouble(), 2.0)
+    @Test fun aBigDayIsPaidBackOverDays() {
+        assertEquals(-600, gap(result(mapOf(tue.minusDays(1) to 1000))))
+    }
+
+    @Test fun aPaybackDayIsntPaidBackAgain() {
+        // Sunday +800; Monday's plan meant -480 and he landed -500: only Monday's 20 extra and Sunday's later shares are owed
+        val sun = tue.minusDays(2); val mon = tue.minusDays(1)
+        assertEquals(-(0.6 * -20 + 0.25 * 800).toInt(), gap(result(mapOf(sun to 800, mon to -500))))
+    }
+
+    @Test fun scaleFactorSetsTheAim() {
+        assertEquals(1760, Energy.planGaps(result(emptyMap(), k = 0.8), tue, 0).getValue(tue))
     }
 
     @Test fun weightRange() {
@@ -44,12 +44,43 @@ class FuelTest {
         assertEquals(-300.0, Energy.rangeNudge(58.0), 0.01)    // outside: 2 weeks, capped
         assertEquals(146.7, Energy.rangeNudge(56.6), 0.5)
         assertEquals(300.0, Energy.rangeNudge(56.2), 0.01)
-        val g = Energy.planGaps(result(emptyMap()).copy(trendKg = 58.0), tue, { 2200.0 }, days = 0)
-        assertEquals(-300, g.getValue(tue))
+        assertEquals(-300, gap(result(emptyMap(), trend = 58.0)))
     }
 
-    @Test fun aBigDayIsPaidBackOverDays() {
-        val g = Energy.planGaps(result(mapOf(tue.minusDays(1) to 1000)), tue, { 2200.0 }, days = 0)
-        assertEquals(-600, g.getValue(tue))
+    /** The loop over many days: eat the plan's aim (plus one-off surprises), burn a steady 2,200, track the weight. */
+    private fun simulate(days: Int, startKg: Double, surprise: (Int) -> Int): Pair<List<Int>, Double> {
+        val start = tue
+        var kg = startKg
+        val log = ArrayList<Energy.DayNet>()
+        val nets = ArrayList<Int>()
+        for (i in 0 until days) {
+            val d = start.plusDays(i.toLong())
+            val r = Energy.Result(k = 1.0, kSd = 0.05, confidence = 80, fitbitOffPct = 0, avgNet = null, scaleNet = null,
+                trendKg = kg, trendKgPerWeek = 0.0, todayFitbitSoFar = null, typicalFitbit = 2200.0, days = log.toList(), note = "")
+            val aim = Energy.planGaps(r, d, 0).getValue(d)
+            val net = aim + surprise(i) - 2200
+            nets += net
+            kg += net / 7700.0
+            log += Energy.DayNet(d, net, 2200, true, kg, kg, 2200.0)
+        }
+        return nets to kg
+    }
+
+    @Test fun aBigDayIsPaidBackInFull() {
+        val (nets, _) = simulate(12, 57.0) { if (it == 1) 1000 else 0 }
+        assertEquals(0.0, nets.sum().toDouble(), 30.0)
+    }
+
+    @Test fun theRangeIsReachedOnTime() {
+        // from 58.0 the plan should bring the trend to ~57.0 within about 6 weeks, without overshooting below the range
+        val (_, kg) = simulate(42, 58.0) { 0 }
+        assertTrue("$kg", kg in 56.9..57.25)
+        val (_, later) = simulate(90, 58.0) { 0 }
+        assertTrue("$later", later in 56.95..57.05)
+    }
+
+    @Test fun aWeeklyNightOutStaysInRange() {
+        val (_, kg) = simulate(120, 57.0) { if (it % 7 == 5) 1200 else 0 }
+        assertTrue("$kg", kg in 56.8..57.3)
     }
 }

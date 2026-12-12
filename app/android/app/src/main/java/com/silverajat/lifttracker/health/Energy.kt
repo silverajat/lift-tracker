@@ -69,9 +69,15 @@ object Energy {
         val eaten = MealStore.totals(entries).kcal
         val min = now.hour * 60 + now.minute
         val burnedSoFar = e.todayFitbitSoFar?.let { it * e.k } ?: (e.typicalFitbit * e.k * min / 1440.0)
-        val logged = entries.map { it.slot }.toSet()
+        // the rest of the plan: planned items not logged yet, item by item (logging the afternoon bread leaves its honey
+        // and Weet-Bix to come); a main counts as eaten once anything main is logged in its slot, its extras don't
+        val mp = com.silverajat.lifttracker.meals.MealPlan
+        fun main(s: com.silverajat.lifttracker.meals.Slot) = s == com.silverajat.lifttracker.meals.Slot.LUNCH || s == com.silverajat.lifttracker.meals.Slot.DINNER
         val rest = if (entries.isEmpty()) emptyList()
-            else com.silverajat.lifttracker.meals.MealPlan.day(date).filter { !it.optional && it.slot !in logged }
+            else mp.day(date).filter { p ->
+                !p.optional && entries.none { it.slot == p.slot && it.foodId == p.food.id } &&
+                    !(main(p.slot) && !mp.isExtra(p.food.id) && entries.any { it.slot == p.slot && (it.foodId == null || !mp.isExtra(it.foodId)) })
+            }
         return TodayNet(
             soFar = (eaten - burnedSoFar).roundToInt(),
             endOfDay = (eaten + rest.sumOf { it.food.macros.kcal } - e.burnedToday(min)).roundToInt(),
@@ -80,48 +86,57 @@ object Energy {
     }
 
     /**
-     * Maintenance that follows activity and what you actually ate (11-12 Dec): for each of the last [days] days, the
-     * kcal the plan should add (+) or take off (-).
+     * Each day's plan aim in kcal (11-12 Dec): maintenance that follows your activity, what you actually ate, and your
+     * weight range.
      *
-     * Burn is put on your scale's terms: once there's a scale maintenance (what you logged minus what the weight trend
-     * stored, last 4 weeks), each day's Fitbit burn is scaled so the last 4 weeks average exactly that. So if the scale
-     * says you're gaining on what you log (missed meals, bigger portions, a Fitbit that runs high), the aim comes down
-     * to match. Before that, the Fitbit is corrected by k.
+     * Burn is on the scale's terms (k: see estimate). The aim is a typical day lately (the Fitbit's median over the 14
+     * days before, x k, so it settles to a new routine, like a holiday, within a week or two), minus what's still owed,
+     * plus the weight range's nudge ([rangeNudge]).
      *
-     * The aim is a typical day lately (the median of the 14 days before, so it settles to a new routine, like a holiday,
-     * within a week or two), minus what's still owed from the last few days: each logged day's net (eaten - burned, sport
-     * included) is paid back 60% the next day, 25% the day after, then 10% and 5%. So a big Sunday out and a football
-     * Monday roughly cancel by Tuesday, and a big day on its own is spread over the next few. Days without a full log
-     * count as even. The correction is held to -700..+1,000 a day.
+     * What's owed is each logged day's deviation from what its plan meant (its net, eaten - burned, minus the net its
+     * aim asked for), paid back 60% the next day, 25% the day after, then 10% and 5%. Measuring the deviation, not the
+     * raw net, means a payback day isn't paid back again, so a big day is paid back in full and the range's nudge
+     * isn't cancelled (12 Dec review: paying back raw nets recovered only half of any surplus). A big Sunday out and a
+     * football Monday roughly cancel; days without a full log count as on plan. Held to -700..+1,000 a day.
      *
-     * Outside the weight range ([RANGE_KG]) it also nudges you back toward it (see [rangeNudge]).
-     *
-     * Today also follows today: once the Fitbit shows you've burned 150+ more than a typical day by now (a morning
-     * run, a day out walking), today's plan adds it straight away instead of tomorrow's. Tomorrow's payback then
-     * finds today even, so nothing is counted twice.
+     * Today also follows today: once today's projected burn is 150+ above the same typical day (a morning run, a day
+     * out walking), today's aim adds it straight away; tomorrow then finds today on plan, so nothing is counted twice.
      */
-    fun planGaps(e: Result, today: LocalDate, basePlan: (LocalDate) -> Double, days: Long = 21,
+    fun planGaps(e: Result, today: LocalDate, days: Long = 21,
                  nowMin: Int = java.time.LocalTime.now().let { it.hour * 60 + it.minute }): Map<LocalDate, Int> {
         val fitbit = e.days.associate { it.date to (it.fitbit ?: e.typicalFitbit) }
-        val win = e.days.takeLast(28).map { it.fitbit ?: e.typicalFitbit }
-        val scale = e.maintenance?.let { m -> win.takeIf { it.size >= 14 }?.average()?.let { m / it } } ?: e.k
-        val eaten = e.days.filter { it.logged && it.net != null && it.burned != null }.associate { it.date to (it.net!! + it.burned!!).toDouble() }
-        val net = eaten.mapValues { (d, kcal) -> kcal - scale * fitbit.getValue(d) }
+        val net = e.days.filter { it.logged && it.net != null }.associate { it.date to it.net!!.toDouble() }
+        val dev = HashMap<LocalDate, Double>()
         val out = HashMap<LocalDate, Int>()
-        var d = today.minusDays(days)
+        var d = minOf(e.days.firstOrNull()?.date ?: today, today.minusDays(days))
         while (d <= today) {
             val recent = (1L..14L).mapNotNull { fitbit[d.minusDays(it)] }.sorted()
-            val typical = scale * (if (recent.size >= 5) recent[recent.size / 2] else e.typicalFitbit)
-            val owed = PAYBACK.withIndex().sumOf { (i, w) -> w * (net[d.minusDays(i + 1L)] ?: 0.0) }
-            val busy = if (d == today && e.todayFitbitSoFar != null)
-                (e.burnedToday(nowMin) - e.k * e.typicalFitbit).takeIf { it >= 150 }?.coerceAtMost(1200.0) ?: 0.0 else 0.0
+            val typical = e.k * (if (recent.size >= 5) median(recent) else e.typicalFitbit)
+            val owed = PAYBACK.withIndex().sumOf { (i, w) -> w * (dev[d.minusDays(i + 1L)] ?: 0.0) }.coerceIn(-1000.0, 700.0)
             val trend = if (d == today) e.trendKg else e.days.lastOrNull { it.date < d }?.trendKg
-            out[d] = (typical + busy - owed.coerceIn(-1000.0, 700.0) + rangeNudge(trend) - basePlan(d)).roundToInt()
+            val nudge = rangeNudge(trend)
+            val busy = if (d == today && e.todayFitbitSoFar != null)
+                (e.burnedToday(nowMin) - typical).takeIf { it >= 150 }?.coerceAtMost(1200.0) ?: 0.0 else 0.0
+            if (d >= today.minusDays(days)) out[d] = (typical + busy - owed + nudge).roundToInt()
+            net[d]?.let { dev[d] = it + owed - nudge }
             d = d.plusDays(1)
         }
         return out
     }
+    private fun median(sorted: List<Double>) =
+        if (sorted.size % 2 == 1) sorted[sorted.size / 2] else (sorted[sorted.size / 2 - 1] + sorted[sorted.size / 2]) / 2
     private val PAYBACK = listOf(0.6, 0.25, 0.1, 0.05)
+
+    /**
+     * The net (eaten - burned) the plan aims for on [date]: its aim minus the burn (today, the projected burn at
+     * [nowMin]). On a payback day that's below 0 on purpose, so the Today tab, widget, notifications and bars judge
+     * against it instead of 0 (12 Dec review). 0 for a day without an aim.
+     */
+    fun aimNet(e: Result, date: LocalDate, nowMin: Int? = null): Int {
+        val aim = com.silverajat.lifttracker.meals.ActivityFuel.aim(date) ?: return 0
+        val burn = if (nowMin != null) e.burnedToday(nowMin) else e.days.firstOrNull { it.date == date }?.burned ?: return 0
+        return aim - burn
+    }
 
     /**
      * The weight range to hold (12 Dec: 56.5-57.5 kg), steered toward its middle on the weight trend (not single
@@ -190,8 +205,13 @@ object Energy {
     ): Result {
         val from = today.minusDays(DAYS)
         val scale = weights.filter { it.date >= from && it.date <= today }.associate { it.date to it.kg }
-        val fitbitDays = health.filterKeys { it < today }.mapNotNull { (d, h) -> h.kcalTotal?.takeIf { it > 1000 }?.let { d to it } }.toMap()
-        val typicalFitbit = fitbitDays.values.takeIf { it.isNotEmpty() }?.sorted()?.let { it[it.size / 2] } ?: fallbackBurn
+        // a day counts when the Fitbit was worn: Health Connect fills gaps with resting burn, so a day with the watch
+        // off still shows ~1,500 kcal; under 1,000 steps it's treated as missing
+        val fitbitDays = health.filterKeys { it < today }.mapNotNull { (d, h) ->
+            h.kcalTotal?.takeIf { it > 1000 && (h.steps == null || h.steps >= 1000) }?.let { d to it } }.toMap()
+        // a typical day is the last 14 (all days until there are 5), the same as the plan's typical day
+        val typicalFitbit = (fitbitDays.filterKeys { it >= today.minusDays(14) }.values.takeIf { it.size >= 5 } ?: fitbitDays.values)
+            .takeIf { it.isNotEmpty() }?.sorted()?.let { median(it) } ?: fallbackBurn
         // your usual bedtime and time in bed (last 2 weeks), for projecting the rest of today
         val zone = java.time.ZoneId.systemDefault()
         val nights = health.values.mapNotNull { it.sleep }.sortedBy { it.end }.takeLast(14)
@@ -214,7 +234,7 @@ object Energy {
             val f = fitbitDays[d] ?: typicalFitbit
             val e = eaten(d)
             val logged = e != null && e >= MIN_LOGGED &&
-                e >= 0.65 * com.silverajat.lifttracker.meals.MealPlan.plannedTotal(d).kcal
+                e >= 0.65 * com.silverajat.lifttracker.meals.MealPlan.baseTotal(d)
             // measurement update with this morning's weigh-in
             scale[d]?.let { z ->
                 val r = SCALE_SD * SCALE_SD

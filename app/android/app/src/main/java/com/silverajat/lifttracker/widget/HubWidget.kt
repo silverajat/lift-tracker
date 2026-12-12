@@ -86,7 +86,7 @@ data class WidgetData(
                 strain = d?.strain?.strain,
                 strainTarget = d?.recovery?.let { Analysis.strainTarget(it.zone) }?.let { "${it.start.toInt()}-${it.endInclusive.toInt()}" },
                 sleepPct = d?.sleep?.performance, sleepMin = d?.sleep?.asleepMin,
-                net = t?.endOfDay, netGoal = a.energy.netFor(a.goalKgPerWeek),
+                net = t?.endOfDay, netGoal = Energy.aimNet(a.energy, today, now.hour * 60 + now.minute),
                 updated = "%d:%02d".format(now.hour, now.minute),
                 steps = days.lastOrNull { it.date == today }?.steps,
                 load = if (days.isNotEmpty()) wl.load else null, loadLow = wl.low, loadHigh = wl.high,

@@ -251,21 +251,20 @@ object Insights {
         if (entries.isEmpty()) return Insight("food-$date", Kind.FOOD, "🍽️ Nothing logged today",
             "Tap today's meals into the Food tab (a few seconds each) so your net calories count.", nowMs)
         val t = Energy.today(e, entries, date, now)
-        val goal = e.netFor(goalKg)
+        val goal = Energy.aimNet(e, date, now.hour * 60 + now.minute)   // the plan's net for today (0 = even)
         val diff = t.endOfDay - goal
         val title = when {
             abs(diff) <= 150 -> pick(date.toString(), "🎯 Net ${signed(t.endOfDay)}: right on target", "🎯 On track: ${signed(t.endOfDay)} today")
-            diff < 0 -> "🍽️ Net ${signed(t.endOfDay)}: ${signed(-diff)} under goal"
-            else -> "🍽️ Net ${signed(t.endOfDay)}: ${signed(diff)} over goal"
+            diff < 0 -> "🍽️ Net ${signed(t.endOfDay)}: ${signed(-diff)} under the plan"
+            else -> "🍽️ Net ${signed(t.endOfDay)}: ${signed(diff)} over the plan"
         }
         val lines = ArrayList<String>()
-        lines += "Where today is heading" + (if (t.restOfPlan) " with the rest of the plan" else "") + ": ${signed(t.endOfDay)} (goal ${signed(goal)})."
+        lines += "Where today is heading" + (if (t.restOfPlan) " with the rest of the plan" else "") + ": ${signed(t.endOfDay)} (plan ${signed(goal)})."
         lines += when {
             abs(diff) <= 150 -> "Nothing to change. Nice."
-            diff < -400 -> "Quite a bit under: a Meiji (~240) plus an extra slice of bread with peanut butter (~145) gets you closer."
-            diff < 0 -> "Slightly under: an extra slice of bread with honey (~120) or a Meiji (~240) closes it."
-            diff > 400 -> "Well over: skip the extra peanut butter and keep the yoghurt bowl plain-ish."
-            else -> "A little over: fine if it's a training day."
+            diff < -400 -> "Quite a bit under: a slice of bread with honey (~135) and a banana (~105), or extra rice (~195)."
+            diff < 0 -> "Slightly under: a slice of bread with honey (~135) or a banana (~105) closes it."
+            else -> "Over: the next few days' plans take it off."
         }
         return Insight("food-$date", Kind.FOOD, title, lines.joinToString(" "), nowMs)
     }
@@ -291,15 +290,15 @@ object Insights {
             lines += "${s.day.title} day ✓ (${"%,d".format(v.roundToInt())} kg)."
         }
         // net
-        val goal = a.energy.netFor(a.goalKgPerWeek)
+        val goal = Energy.aimNet(a.energy, date, now.hour * 60 + now.minute)
         if (entries.isNotEmpty()) {
             val t = Energy.today(a.energy, entries, date, now)
-            lines += "Net ${signed(t.endOfDay)} vs a ${signed(goal)} goal" + when {
+            lines += "Net ${signed(t.endOfDay)} vs the plan's ${signed(goal)}" + when {
                 abs(t.endOfDay - goal) <= 150 -> ": nailed it 🎯."
                 t.endOfDay < goal -> ": a bit under."
                 else -> ": a bit over."
             }
-            val streak = a.energy.days.reversed().takeWhile { it.net != null && abs(it.net - goal) <= 250 }.size +
+            val streak = a.energy.days.reversed().takeWhile { it.net != null && abs(it.net - Energy.aimNet(a.energy, it.date)) <= 250 }.size +
                 (if (abs(t.endOfDay - goal) <= 250) 1 else 0)
             if (streak >= 3) lines += "$streak days on target in a row 🔥"
         } else lines += "No food logged today, so no net calories."

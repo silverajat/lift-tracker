@@ -503,11 +503,15 @@ object Analysis {
         val kcal = (kotlin.math.abs(off) * 7700 / 7 / 50).roundToInt() * 50
         val goalWord = if (goalKgPerWeek == 0.0) "maintenance" else if (goalKgPerWeek > 0) "gain goal" else "cut"
         val what = if (rate != null) "3-week trend" else "week"
+        // the plan steers to the middle of the weight range (Energy.rangeNudge), so the verdict talks about that, not a
+        // rate against 0 (12 Dec review: "gaining, the plan trims" while the plan was adding to climb back into range)
+        val range = Energy.RANGE_KG
+        val mid = (range.start + range.endInclusive) / 2
+        val at = last.avgKg
         val verdict = when {
-            kotlin.math.abs(off) <= 0.15 -> if (goalKgPerWeek == 0.0) "Holding steady (%+.2f kg a week, $what): right on maintenance".format(r)
-                else "%+.2f kg a week: right on your $goalWord".format(r)
-            off > 0 -> "Gaining %.2f kg a week ($what), above $goalWord: the meal plan trims for it".format(r)
-            else -> "Losing %.2f kg a week ($what), below $goalWord: the meal plan adds for it".format(-r)
+            kotlin.math.abs(r) <= 0.15 && at in range -> "Holding steady (%+.2f kg a week, $what) in your %.1f-%.1f kg range".format(r, range.start, range.endInclusive)
+            kotlin.math.abs(at - mid) <= 0.15 -> "%+.2f kg a week ($what), at %.1f kg: the plan holds you here".format(r, mid)
+            else -> "%+.2f kg a week ($what): the plan is steering you to %.1f kg".format(r, mid)
         }
         return WeightResult(last.avgKg, prev?.avgKg, ch, pct, verdict, rate)
     }

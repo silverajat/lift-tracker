@@ -60,6 +60,7 @@ class HubViewModel(app: Application) : AndroidViewModel(app) {
         com.silverajat.lifttracker.data.Place.gym = if (on) "home" else "sg"
         prefs.edit().putBoolean("plan_home", on).apply()
         _planHome.value = on
+        refreshAnalysis()   // the logged-day threshold and today's numbers follow the plan
     }
     private val files = app.filesDir
 
@@ -275,7 +276,8 @@ class HubViewModel(app: Application) : AndroidViewModel(app) {
             // quick: re-read only the last 3 days (late sleep and workouts sync in), keep older days from the saved copy.
             // full 31 days at most once a day, or when there's no saved copy yet.
             val saved = cache.load()
-            val all = full || saved == null || saved.days.size < 20
+            // and a full re-read once a day, so a day cached part-way through gets its final numbers
+            val all = full || saved == null || saved.days.size < 20 || System.currentTimeMillis() - saved.fullMs > 24 * 3600_000L
             val fresh = withContext(Dispatchers.IO) { runCatching { health.days(if (all) FIRST_DAYS else 3, _hrMax.value) }.getOrDefault(emptyList()) }
             if (fresh.isEmpty() && _days.value.isNotEmpty()) { _healthState.value = HealthState.OK; return@launch }
             val d = if (all || saved == null) fresh else cache.merge(saved.days, fresh)
@@ -357,7 +359,7 @@ class HubViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun setFuel(e: com.silverajat.lifttracker.health.Energy.Result, today: LocalDate) {
         com.silverajat.lifttracker.meals.ActivityFuel.set(
-            com.silverajat.lifttracker.health.Energy.planGaps(e, today, { com.silverajat.lifttracker.meals.MealPlan.baseTotal(it) }))
+            com.silverajat.lifttracker.health.Energy.planGaps(e, today))
         _fuel.value = com.silverajat.lifttracker.meals.ActivityFuel.version()
     }
 

@@ -229,7 +229,7 @@ object Foods {
         Food("weetbix", "Weet-Bix Original, 30 g", Macros(106.2, 3.72, 19.77, 0.39, 3.87), "label"),
         Food("weetbix_bowl", "Weet-Bix Original crushed in, 30 g", Macros(106.2, 3.72, 19.77, 0.39, 3.87), "label"),
         Food("weetbix_extra", "More Weet-Bix in the bowl, 30 g", Macros(106.2, 3.72, 19.77, 0.39, 3.87), "label"),
-        Food("roti_extra", "Another roti (30 g atta, no ghee)", Macros(102.0, 3.96, 21.6, 0.75, 3.21)),
+        Food("roti_extra", "More roti, 30 g atta each, no ghee, 1 roti", Macros(102.0, 3.96, 21.6, 0.75, 3.21)),
         // more food for big sport days (ActivityFuel)
         Food("banana_extra", "Another banana", Macros(105.0, 1.3, 27.0, 0.4, 3.1)),
         Food("bread_honey_extra", "Another slice of bread with 15 g honey", Macros(135.0, 3.6, 28.4, 0.8, 1.0)),
@@ -316,16 +316,18 @@ object Targets {
 data class PlannedItem(val slot: Slot, val food: Food, val optional: Boolean = false)
 
 /**
- * Maintenance that follows activity (11 Dec): for each day, how many kcal the plan should add (+) or take off (-)
- * so you eat what you burn. Worked out by Energy.planGaps and filled in by the hub after each analysis.
+ * Each day's plan aim in kcal (maintenance matched to activity, what you ate and the weight range), from
+ * Energy.planGaps, filled in after each analysis. Kept as the aim itself, not a difference from the plan, so switching
+ * between the Singapore and home plans can't leave a stale offset (12 Dec review).
  */
 object ActivityFuel {
-    @Volatile private var gaps: Map<LocalDate, Int> = emptyMap()
-    fun set(m: Map<LocalDate, Int>) { gaps = m }
-    fun of(d: LocalDate): Int = gaps[d] ?: 0
-    fun has(d: LocalDate): Boolean = d in gaps
-    /** Changes whenever the gaps do (for redrawing the plan). */
-    fun version(): Int = gaps.hashCode()
+    @Volatile private var aims: Map<LocalDate, Int> = emptyMap()
+    @Volatile private var ver = 0
+    fun set(m: Map<LocalDate, Int>) { aims = m; ver++ }
+    fun aim(d: LocalDate): Int? = aims[d]
+    fun has(d: LocalDate): Boolean = d in aims
+    /** Changes whenever the aims do (for redrawing the plan). */
+    fun version(): Int = ver
 }
 
 /**
@@ -410,7 +412,14 @@ object MealPlan {
     }
 
     /** The plan for one day, slot by slot, matched to your burn (see [adjust]). */
-    fun day(date: LocalDate): List<PlannedItem> = adjust(baseDay(date), ActivityFuel.of(date).toDouble())
+    fun day(date: LocalDate): List<PlannedItem> {
+        val base = baseDay(date)
+        val aim = ActivityFuel.aim(date) ?: return base
+        return adjust(base, aim - base.filter { !it.optional }.sumOf { it.food.macros.kcal })
+    }
+
+    /** Food the plan adds on a bigger day (more Weet-Bix, rotis, rice, a banana, bread and honey). */
+    fun isExtra(id: String) = id.endsWith("_extra")
 
     /** kcal the day's plan was changed by for activity (0 on an ordinary day). */
     fun adjusted(date: LocalDate): Int = (plannedTotal(date).kcal - baseTotal(date)).roundToInt()
@@ -449,6 +458,7 @@ object MealPlan {
             // kcal per gram of just this part (a bowl's rice, not the whole bowl)
             val perG = Foods.withAmounts(f, f.amounts + (part to cur + 1)).macros.kcal - f.macros.kcal
             if (perG <= 0) return
+            if (cur <= floor) return
             val to = (Math.round((cur + g / perG) / 5.0) * 5.0).coerceIn(floor, cur)
             if (to == cur) return
             g += f.macros.kcal
@@ -479,7 +489,7 @@ object MealPlan {
             g -= f.macros.kcal
         }
         if (home) {
-            if (g >= 70) swap("home_bowl", "home_bowl_sport")
+            if (g >= 0.75 * (kcal("home_bowl_sport") - kcal("home_bowl"))) swap("home_bowl", "home_bowl_sport")
             more("roti_extra", "roti", 3.0, Slot.LUNCH, "home_dal_bowl", step = 1.0)
             one("banana_extra", Slot.SNACK)
             // less, in a sensible order (12 Dec): breakfast honey and bread first, then sweet potato (down to 50 g),
@@ -490,7 +500,7 @@ object MealPlan {
             less(Slot.SNACK, "makhana", "g")
             less(Slot.DINNER, "home_bowl", "rice", floor = 70.0)
         } else {
-            if (g >= 70) swap("mixed_rice", "chicken_rice")
+            if (g >= 0.75 * (kcal("chicken_rice") - kcal("mixed_rice"))) swap("mixed_rice", "chicken_rice")
             more("weetbix_extra", "g", 60.0, Slot.YOGHURT, "weetbix_bowl")
             one("banana_extra", Slot.SNACK)
             one("bread_honey_extra", Slot.SNACK)

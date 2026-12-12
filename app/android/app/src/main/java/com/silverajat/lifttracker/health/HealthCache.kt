@@ -36,7 +36,17 @@ class HealthCache(root: File) {
     /** Older days from the cache, the most recent ones fresh. */
     fun merge(cached: List<HealthDay>, fresh: List<HealthDay>): List<HealthDay> {
         val byDate = cached.associateBy { it.date }.toMutableMap()
-        fresh.forEach { byDate[it.date] = it }
+        // field by field: a read that failed for one kind of data (null) keeps the saved value (12 Dec review)
+        fresh.forEach { f ->
+            val c = byDate[f.date]
+            byDate[f.date] = if (c == null) f else f.copy(
+                steps = f.steps ?: c.steps, kcalTotal = f.kcalTotal ?: c.kcalTotal, kcalActive = f.kcalActive ?: c.kcalActive,
+                restingHr = f.restingHr ?: c.restingHr, hrvMs = f.hrvMs ?: c.hrvMs, spo2 = f.spo2 ?: c.spo2,
+                respRate = f.respRate ?: c.respRate, sleep = f.sleep ?: c.sleep, load = f.load ?: c.load,
+                skinTempC = f.skinTempC ?: c.skinTempC, vo2max = f.vo2max ?: c.vo2max, nightHr = f.nightHr ?: c.nightHr,
+                workouts = f.workouts.ifEmpty { c.workouts },
+            )
+        }
         val today = LocalDate.now()
         return byDate.values.filter { !it.date.isBefore(today.minusDays(100)) }.sortedBy { it.date }
     }

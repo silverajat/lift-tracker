@@ -66,7 +66,7 @@ fun LazyListScope.netItems(a: Analysis.Result?, todayEntries: List<MealEntry>, g
                 // means for tonight is the target, so a planned payback day isn't called "under"
                 val nowMin = LocalTime.now().let { it.hour * 60 + it.minute }
                 val fuel = com.silverajat.lifttracker.meals.ActivityFuel
-                val aim = if (fuel.has(today)) (com.silverajat.lifttracker.meals.MealPlan.baseTotal(today) + fuel.of(today)).roundToInt() else null
+                val aim = fuel.aim(today)
                 val target = aim?.let { it - e.burnedToday(nowMin) } ?: goal
                 Row(verticalAlignment = Alignment.Bottom) {
                     Text(signedKcal(t.endOfDay), style = MaterialTheme.typography.displayMedium.merge(Tnum), color = netColor(t.endOfDay, target))
@@ -80,8 +80,8 @@ fun LazyListScope.netItems(a: Analysis.Result?, todayEntries: List<MealEntry>, g
                 val planOver = aim?.let { (com.silverajat.lifttracker.meals.MealPlan.plannedTotal(today).kcal - it).roundToInt() } ?: 0
                 Text(when {
                     todayEntries.isEmpty() -> aim?.let { "Today's plan: ${"%,d".format(it)} kcal." } ?: ""
-                    abs(off) <= 150 && target < -150 -> "On plan ✓ paying back ${"%,d".format(-target)} from the last few days"
-                    abs(off) <= 150 && target > 150 -> "On plan ✓ eating back ${"%,d".format(target)} from the last few days"
+                    abs(off) <= 150 && target < -150 -> "On plan ✓ a lighter day by design"
+                    abs(off) <= 150 && target > 150 -> "On plan ✓ a bigger day by design"
                     abs(off) <= 150 -> "On plan ✓"
                     off < 0 -> "Eat about ${"%,d".format(-off)} more than the plan today."
                     // the plan itself can be over the aim when the aim asks for more than it can trim in a day
@@ -100,7 +100,8 @@ fun LazyListScope.netItems(a: Analysis.Result?, todayEntries: List<MealEntry>, g
                 if (days.none { it.net != null }) {
                     Text("No food logged in the last two weeks.", style = MaterialTheme.typography.bodyMedium, color = C.Muted)
                 } else {
-                    NetBars(days.map { it.net }, goal)
+                    // each day coloured against what its plan aimed for (a payback day is meant to be under)
+                    NetBars(days.map { it.net }, days.map { Energy.aimNet(e, it.date) })
                     Row {
                         Text(days.firstOrNull()?.date?.format(shortDate) ?: "", style = MaterialTheme.typography.labelMedium, color = C.Muted, modifier = Modifier.weight(1f))
                         Text("Yesterday", style = MaterialTheme.typography.labelMedium, color = C.Muted)
@@ -184,7 +185,7 @@ fun LazyListScope.netItems(a: Analysis.Result?, todayEntries: List<MealEntry>, g
 }
 
 @Composable
-private fun NetBars(values: List<Int?>, goal: Int) {
+private fun NetBars(values: List<Int?>, goals: List<Int>) {
     val lim = 700f
     Canvas(Modifier.fillMaxWidth().height(130.dp)) {
         val n = values.size
@@ -201,10 +202,10 @@ private fun NetBars(values: List<Int?>, goal: Int) {
             } else {
                 val top = minOf(y(v.toFloat()), mid)
                 val h = abs(y(v.toFloat()) - mid).coerceAtLeast(2.dp.toPx())
-                drawRoundRect(netColor(v, goal), Offset(x, top), Size(w, h), CornerRadius(3.dp.toPx()))
+                drawRoundRect(netColor(v, goals.getOrElse(i) { 0 }), Offset(x, top), Size(w, h), CornerRadius(3.dp.toPx()))
             }
         }
-        val gy = y(goal.toFloat())
+        val gy = y(0f)
         drawLine(C.Text.copy(alpha = 0.7f), Offset(0f, gy), Offset(size.width, gy), 1.5.dp.toPx(),
             pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 6f)))
     }

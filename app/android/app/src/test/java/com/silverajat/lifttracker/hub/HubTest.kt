@@ -32,30 +32,31 @@ class HubTest {
         // the plan follows the burn: an active yesterday adds chicken rice, then Weet-Bix; a quiet one takes some off
         val fuel = com.silverajat.lifttracker.meals.ActivityFuel
         val base = MealPlan.plannedTotal(tue).kcal
+        try {
         assertTrue(MealPlan.day(tue).none { it.food.id == "chicken_rice" || it.food.id == "weetbix_extra" })
-        fuel.set(mapOf(tue to 300))
+        fuel.set(mapOf(tue to (base + 300).toInt()))
         val big = MealPlan.day(tue)
         assertTrue(big.any { it.food.id == "chicken_rice" } && big.none { it.food.id == "mixed_rice" })
         assertTrue(big.any { it.slot == Slot.YOGHURT && it.food.id == "weetbix_extra" })
         assertEquals(300.0, MealPlan.plannedTotal(tue).kcal - base, 60.0)
         // a sport-heavy day: up to ~+790 (banana, bread and honey, extra rice on top)
-        fuel.set(mapOf(tue to 800))
+        fuel.set(mapOf(tue to (base + 800).toInt()))
         val huge = MealPlan.day(tue)
         assertTrue(listOf("banana_extra", "bread_honey_extra", "rice_extra").all { id -> huge.any { it.food.id == id } })
         assertEquals(800.0, MealPlan.plannedTotal(tue).kcal - base, 100.0)
-        fuel.set(mapOf(tue to -150))
+        fuel.set(mapOf(tue to (base + -150).toInt()))
         val small = MealPlan.day(tue)
         assertTrue(small.none { it.slot == Slot.SNACK && it.food.id == "weetbix" })
         assertTrue(small.any { it.slot == Slot.SNACK && it.food.id == "bread" })
         assertTrue(small.any { it.food.id == "coconut_water" })
         // a small gap trims a portion instead of nothing: 50 over -> 15 g of afternoon Weet-Bix instead of 30
-        fuel.set(mapOf(tue to -50))
+        fuel.set(mapOf(tue to (base + -50).toInt()))
         val trim = MealPlan.day(tue).single { it.slot == Slot.SNACK && it.food.id == "weetbix" }
         assertEquals(15.0, trim.food.amounts.getValue("g"), 0.01)
         assertEquals(-50.0, MealPlan.plannedTotal(tue).kcal - base, 15.0)
-        fuel.set(mapOf(tue to 10))
+        fuel.set(mapOf(tue to (base + 10).toInt()))
         assertEquals(base, MealPlan.plannedTotal(tue).kcal, 0.1)
-        fuel.set(emptyMap())
+        } finally { fuel.set(emptyMap()) }
         assertEquals("blueberries", MealPlan.fruit(tue.dayOfWeek).single().id)
         val satPlan = MealPlan.day(sat)
         assertEquals(listOf("guava"), satPlan.filter { it.slot == Slot.YOGHURT && it.food.id in setOf("guava", "dragon_fruit") }.map { it.food.id })

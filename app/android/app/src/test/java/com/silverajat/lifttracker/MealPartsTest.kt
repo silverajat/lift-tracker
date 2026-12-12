@@ -87,14 +87,14 @@ class MealPartsTest {
         m.home = true
         try {
             val base = m.plannedTotal(d).kcal
-            fuel.set(mapOf(d to -250))   // honey (-66), bread (-85), sweet potato 150 -> 50 g (-86), a little makhana
+            fuel.set(mapOf(d to (base - 250).toInt()))   // honey (-66), bread (-85), sweet potato 150 -> 50 g (-86), a little makhana
             val day = m.day(d)
             val bowl = day.single { it.food.id == "home_bowl" }.food
             assertEquals(85.0, bowl.amounts.getValue("rice"), 0.01)
             assertEquals(50.0, bowl.amounts.getValue("ubi"), 0.01)
             assertTrue(day.none { it.slot == com.silverajat.lifttracker.meals.Slot.BREAKFAST && it.food.id in setOf("honey20", "bread") })
             assertEquals(-250.0, m.plannedTotal(d).kcal - base, 20.0)
-            fuel.set(mapOf(d to -600))   // as far as it goes: rice stops at 70 g
+            fuel.set(mapOf(d to (base - 600).toInt()))   // as far as it goes: rice stops at 70 g
             assertEquals(70.0, m.day(d).single { it.food.id == "home_bowl" }.food.amounts.getValue("rice"), 0.01)
         } finally { m.home = false; fuel.set(emptyMap()) }
     }

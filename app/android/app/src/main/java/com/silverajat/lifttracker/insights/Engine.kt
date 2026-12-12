@@ -204,6 +204,11 @@ object InsightEngine {
         val store = InsightStore(ctx.filesDir)
         val sent = store.sent()
         val prefs = ctx.getSharedPreferences("hub", Context.MODE_PRIVATE)
+        // a cold background start doesn't go through the hub: set Singapore / home from the same setting (12 Dec review)
+        prefs.getBoolean("plan_home", false).let {
+            com.silverajat.lifttracker.meals.MealPlan.home = it
+            com.silverajat.lifttracker.data.Place.gym = if (it) com.silverajat.lifttracker.data.Place.HOME else com.silverajat.lifttracker.data.Place.SG
+        }
         val hrMax = prefs.getInt("hr_max", Scores.DEFAULT_HR_MAX)
         val health = HealthRepo(ctx)
         val meals = MealStore(ctx.filesDir)
@@ -226,7 +231,7 @@ object InsightEngine {
             if (saved != null && saved.days.size >= 20 && System.currentTimeMillis() - saved.savedMs < com.silverajat.lifttracker.SYNC_EVERY_MS) {
                 daysCache = saved.days; return saved.days
             }
-            val full = saved == null || saved.days.size < 20
+            val full = saved == null || saved.days.size < 20 || System.currentTimeMillis() - saved.fullMs > 24 * 3600_000L
             val fresh = runCatching { health.days(if (full) com.silverajat.lifttracker.FIRST_DAYS else 3, hrMax) }.getOrDefault(emptyList())
             val d = if (fresh.isEmpty()) saved?.days.orEmpty() else if (full || saved == null) fresh else hcache.merge(saved.days, fresh)
             if (fresh.isNotEmpty()) hcache.save(d, full)
@@ -244,7 +249,7 @@ object InsightEngine {
         suspend fun analysis() = Analysis.run(days(), sessions, meals.days(today.minusDays(60), today), weights(), today, zone, goalKg).also { a ->
             // the plan in notifications matches the app's (activity-matched maintenance)
             com.silverajat.lifttracker.meals.ActivityFuel.set(
-                com.silverajat.lifttracker.health.Energy.planGaps(a.energy, today, { com.silverajat.lifttracker.meals.MealPlan.baseTotal(it) }))
+                com.silverajat.lifttracker.health.Energy.planGaps(a.energy, today))
         }
 
         // Fitbit battery (Google Health, at most hourly): low, or not enough for the night

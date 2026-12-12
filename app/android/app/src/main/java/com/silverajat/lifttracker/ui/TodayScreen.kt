@@ -285,13 +285,13 @@ fun TodayContent(
 
         a?.energy?.let { e ->
             section("Net calories") {
-                val g = e.netFor(u.goalKg)
                 val t = Energy.today(e, u.food, u.date, u.now)
+                val g = Energy.aimNet(e, u.date, u.now.hour * 60 + u.now.minute)
                 Card(Modifier.fillMaxWidth(), onClick = onOpenNet) {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Row(verticalAlignment = Alignment.Bottom) {
                             Text(signedKcal(t.endOfDay), style = MaterialTheme.typography.displaySmall.merge(Tnum), color = netColor(t.endOfDay, g))
-                            Text("  today, goal ${signedKcal(g)}", style = MaterialTheme.typography.bodyMedium, color = C.Muted,
+                            Text("  today, plan ${signedKcal(g)}", style = MaterialTheme.typography.bodyMedium, color = C.Muted,
                                 modifier = Modifier.padding(bottom = 6.dp))
                         }
                         e.avgNet?.let { n ->

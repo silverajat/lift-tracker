@@ -164,10 +164,7 @@ fun MealsScreen(hub: HubViewModel, startOnLog: Boolean = false) {
             // the plan's aim for the day (maintenance matched to your activity and recent eating); without one, the
             // same burn the Net tab uses: from your scale once there's a month of logs, else today's corrected Fitbit
             val nowMin = java.time.LocalTime.now().let { it.hour * 60 + it.minute }
-            val fuelAim = remember(date, planHome, fuel) {
-                if (com.silverajat.lifttracker.meals.ActivityFuel.has(date))
-                    MealPlan.baseTotal(date) + com.silverajat.lifttracker.meals.ActivityFuel.of(date) else null
-            }
+            val fuelAim = remember(date, planHome, fuel) { com.silverajat.lifttracker.meals.ActivityFuel.aim(date)?.toDouble() }
             val tg = Targets.day(analysis?.weight?.trendKg ?: weights.lastOrNull()?.kg,
                 fuelAim ?: analysis?.energy?.let { e ->
                     e.maintenance?.toDouble()
@@ -179,7 +176,7 @@ fun MealsScreen(hub: HubViewModel, startOnLog: Boolean = false) {
 
         // ---- the day's plan at a glance ----
         item {
-            val aim = remember(date, planHome, fuel) { (MealPlan.baseTotal(date) + com.silverajat.lifttracker.meals.ActivityFuel.of(date)).roundToInt() }
+            val aim = remember(date, planHome, fuel) { com.silverajat.lifttracker.meals.ActivityFuel.aim(date) ?: MealPlan.baseTotal(date).roundToInt() }
             val before = analysis?.energy?.days?.firstOrNull { it.date == date.minusDays(1) }
             PlanTable(plan, entries, aim, if (before?.logged == true) before.net else null)
         }
@@ -206,15 +203,22 @@ fun MealsScreen(hub: HubViewModel, startOnLog: Boolean = false) {
                         // planned items not yet logged
                         val loggedIds = logged.mapNotNull { it.foodId }.toSet()
                         val options: List<Food> = when {
-                            isMain -> (plan.filter { it.slot == Slot.LUNCH || it.slot == Slot.DINNER }.map { it.food } + listOf(Foods.get("chicken_rice"), Foods.get("chicken_rice_plain"), Foods.get("mixed_rice"), Foods.get("mixed_rice_red"),
-                                MealPlan.salad(date.dayOfWeek))).distinctBy { it.id }.takeIf { logged.isEmpty() } ?: emptyList()
+                            // a main: the choice of mains until one is logged; the plan's extras here (more rotis, extra
+                            // rice) stay on offer after it
+                            isMain -> {
+                                val extras = plannedHere.map { it.food }.filter { MealPlan.isExtra(it.id) && it.id !in loggedIds }
+                                if (logged.isNotEmpty()) extras
+                                else (plan.filter { (it.slot == Slot.LUNCH || it.slot == Slot.DINNER) && !MealPlan.isExtra(it.food.id) }.map { it.food } +
+                                    listOf(Foods.get("chicken_rice"), Foods.get("chicken_rice_plain"), Foods.get("mixed_rice"), Foods.get("mixed_rice_red"),
+                                        MealPlan.salad(date.dayOfWeek)) + extras).distinctBy { it.id }
+                            }
                             slot == Slot.EXTRA -> listOf(Foods.get("meiji"), Foods.get("konjac"))
                             // the bowl: today's planned items first, then any of your fruits
                             slot == Slot.YOGHURT -> (plannedHere.map { it.food } + MealPlan.allFruits.map { Foods.get(it) })
                                 .distinctBy { it.id }.filter { it.id !in loggedIds }
                             else -> plannedHere.map { it.food }.filter { it.id !in loggedIds }
                         }
-                        val suggested = if (isMain) plannedHere.firstOrNull()?.food?.id else null
+                        val suggested = if (isMain) plannedHere.firstOrNull { !MealPlan.isExtra(it.food.id) }?.food?.id else null
                         if (options.isNotEmpty()) {
                             FlowRowCompat(spacing = 6.dp) {
                                 options.forEach { f ->
