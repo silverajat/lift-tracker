@@ -426,8 +426,8 @@ object MealPlan {
      *    then breakfast honey (up to ~-410). More: chicken rice for mixed rice (~+140), up to 60 g more Weet-Bix in the
      *    bowl, another banana and another slice of bread with honey in the afternoon, then extra rice at dinner
      *    (up to ~+790, for a sport-heavy term).
-     *  - Home, less: makhana, then breakfast honey, then dinner rice down to 55 g dry (up to ~-280). More: the bigger
-     *    rice bowl (+147), up to 3 more rotis, then another banana.
+     *  - Home, less: breakfast honey, the breakfast bread, sweet potato down to 50 g, makhana, then dinner rice down
+     *    to 70 g dry (up to ~-400). More: the bigger rice bowl (+147), up to 3 more rotis, then another banana.
      */
     private fun adjust(items: List<PlannedItem>, gap: Double): List<PlannedItem> {
         if (kotlin.math.abs(gap) < 15) return items
@@ -482,9 +482,13 @@ object MealPlan {
             if (g >= 70) swap("home_bowl", "home_bowl_sport")
             more("roti_extra", "roti", 3.0, Slot.LUNCH, "home_dal_bowl", step = 1.0)
             one("banana_extra", Slot.SNACK)
-            less(Slot.SNACK, "makhana", "g")
+            // less, in a sensible order (12 Dec): breakfast honey and bread first, then sweet potato (down to 50 g),
+            // makhana, and only then the rice (never under 70 g dry)
             less(Slot.BREAKFAST, "honey20", "g")
-            less(Slot.DINNER, "home_bowl", "rice", floor = 55.0)
+            drop(Slot.BREAKFAST, "bread")
+            less(Slot.DINNER, "home_bowl", "ubi", floor = 50.0)
+            less(Slot.SNACK, "makhana", "g")
+            less(Slot.DINNER, "home_bowl", "rice", floor = 70.0)
         } else {
             if (g >= 70) swap("mixed_rice", "chicken_rice")
             more("weetbix_extra", "g", 60.0, Slot.YOGHURT, "weetbix_bowl")

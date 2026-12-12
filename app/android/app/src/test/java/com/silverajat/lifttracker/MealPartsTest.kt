@@ -80,17 +80,22 @@ class MealPartsTest {
         } finally { mp.home = false }
     }
 
-    @Test fun homeDinnerRiceTrimsByTheGram() {
+    @Test fun homeTrimsInASensibleOrder() {
         val m = com.silverajat.lifttracker.meals.MealPlan
         val fuel = com.silverajat.lifttracker.meals.ActivityFuel
         val d = java.time.LocalDate.of(2026, 12, 15)
         m.home = true
         try {
             val base = m.plannedTotal(d).kcal
-            fuel.set(mapOf(d to -250))   // no makhana (-104), no breakfast honey (-66), then ~80 off the rice
-            val bowl = m.day(d).single { it.food.id == "home_bowl" }.food
-            assertTrue(bowl.amounts.getValue("rice") in 55.0..70.0)
+            fuel.set(mapOf(d to -250))   // honey (-66), bread (-85), sweet potato 150 -> 50 g (-86), a little makhana
+            val day = m.day(d)
+            val bowl = day.single { it.food.id == "home_bowl" }.food
+            assertEquals(85.0, bowl.amounts.getValue("rice"), 0.01)
+            assertEquals(50.0, bowl.amounts.getValue("ubi"), 0.01)
+            assertTrue(day.none { it.slot == com.silverajat.lifttracker.meals.Slot.BREAKFAST && it.food.id in setOf("honey20", "bread") })
             assertEquals(-250.0, m.plannedTotal(d).kcal - base, 20.0)
+            fuel.set(mapOf(d to -600))   // as far as it goes: rice stops at 70 g
+            assertEquals(70.0, m.day(d).single { it.food.id == "home_bowl" }.food.amounts.getValue("rice"), 0.01)
         } finally { m.home = false; fuel.set(emptyMap()) }
     }
 }
