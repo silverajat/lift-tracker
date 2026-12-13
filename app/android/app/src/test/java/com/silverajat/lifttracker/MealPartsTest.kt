@@ -119,4 +119,31 @@ class MealPartsTest {
         val breakfast = m.day(d).filter { it.slot == com.silverajat.lifttracker.meals.Slot.BREAKFAST && !it.optional }.sumOf { it.food.macros.kcal }
         assertEquals(all - breakfast, photo.endOfDay + e.burnedToday(600) - 400.0, 1.0)
     }
+
+    @Test fun planChangesRollForwardToMealsNotYetEaten() {
+        val m = com.silverajat.lifttracker.meals.MealPlan
+        val fuel = com.silverajat.lifttracker.meals.ActivityFuel
+        val S = com.silverajat.lifttracker.meals.Slot
+        val d = java.time.LocalDate.of(2026, 12, 13)   // a Sunday: mixed rice for lunch and dinner
+        val base = m.plannedTotal(d).kcal
+        fun log(slot: com.silverajat.lifttracker.meals.Slot, id: String) =
+            com.silverajat.lifttracker.meals.MealEntry(id, d, slot, id, id, Foods.get(id).macros, 0)
+        try {
+            // breakfast, shake and lunch (mixed rice) eaten as planned; then the aim rises by 300
+            val eaten = m.day(d).filter { it.slot in setOf(S.BREAKFAST, S.POST_WORKOUT, S.LUNCH) && !it.optional }.map { log(it.slot, it.food.id) }
+            fuel.set(mapOf(d to (base + 300).toInt()))
+            val plan = m.day(d, eaten)
+            // lunch stays the mixed rice he had; the 300 goes to dinner, the snack and the bowl
+            assertTrue(plan.any { it.slot == S.LUNCH && it.food.id == "mixed_rice" })
+            assertTrue(plan.none { it.slot == S.LUNCH && it.food.id == "chicken_rice" })
+            val total = eaten.sumOf { it.macros.kcal } + m.remaining(plan, eaten).sumOf { it.food.macros.kcal }
+            assertEquals(base + 300, total, 60.0)
+            // a big lunch instead (+300 over plan) with the aim back at base: the rest of the day trims for it
+            fuel.set(mapOf(d to base.toInt()))
+            val bigLunch = eaten + com.silverajat.lifttracker.meals.MealEntry("x", d, S.LUNCH, null, "extra", com.silverajat.lifttracker.meals.Macros(300.0, 8.0, 45.0, 9.0), 0)
+            val trimmed = m.day(d, bigLunch)
+            val total2 = bigLunch.sumOf { it.macros.kcal } + m.remaining(trimmed, bigLunch).sumOf { it.food.macros.kcal }
+            assertEquals(base, total2, 60.0)
+        } finally { fuel.set(emptyMap()) }
+    }
 }

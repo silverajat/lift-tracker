@@ -411,11 +411,39 @@ object MealPlan {
         }
     }
 
-    /** The plan for one day, slot by slot, matched to your burn (see [adjust]). */
-    fun day(date: LocalDate): List<PlannedItem> {
+    /**
+     * The plan for one day, slot by slot, matched to the day's aim (see [adjust]). Rolling (13 Dec): once meals are
+     * logged, they're done. The gap is worked out from what you actually logged plus what's still to come, and only
+     * meals you haven't logged yet change (an aim that rises at 1:45 PM adds to the snack, dinner or bowl, never to
+     * the lunch you've already had).
+     */
+    fun day(date: LocalDate, eaten: List<MealEntry> = emptyList()): List<PlannedItem> {
         val base = baseDay(date)
         val aim = ActivityFuel.aim(date) ?: return base
-        return adjust(base, aim - base.filter { !it.optional }.sumOf { it.food.macros.kcal })
+        val logged = eaten.filter { it.date == date }
+        if (logged.isEmpty()) return adjust(base, aim - base.filter { !it.optional }.sumOf { it.food.macros.kcal })
+        val have = logged.sumOf { it.macros.kcal } + remaining(base, logged).sumOf { it.food.macros.kcal }
+        return adjust(base, aim - have, logged.map { it.slot }.toSet())
+    }
+
+    /**
+     * What's still to come of a day's plan, given what's logged: item by item (logging the afternoon bread leaves its
+     * honey and Weet-Bix to come). Something logged in a slot that isn't on its plan (another dish, a photo, a custom
+     * entry) stands in for that slot's planned food, so it isn't counted twice; in the bowl, another fruit stands in
+     * for the planned fruit only. The plan's extras still count until logged.
+     */
+    fun remaining(plan: List<PlannedItem>, entries: List<MealEntry>): List<PlannedItem> {
+        if (entries.isEmpty()) return plan.filter { !it.optional }
+        val fruits = allFruits.toSet() + setOf("papaya", "pineapple")
+        fun covered(p: PlannedItem): Boolean {
+            val inSlot = entries.filter { it.slot == p.slot }
+            if (inSlot.any { it.foodId == p.food.id }) return true
+            if (isExtra(p.food.id)) return false
+            val plannedIds = plan.filter { it.slot == p.slot }.map { it.food.id }.toSet()
+            val subs = inSlot.filter { it.foodId == null || it.foodId !in plannedIds }
+            return if (p.slot == Slot.YOGHURT) p.food.id in fruits && subs.any { it.foodId in fruits } else subs.isNotEmpty()
+        }
+        return plan.filter { !it.optional && !covered(it) }
     }
 
     /** The lowest and highest day total the plan can reach on [date] (its trims and extras all the way). */
@@ -445,15 +473,16 @@ object MealPlan {
      *  - Home, less: breakfast honey, the breakfast bread, sweet potato down to 50 g, makhana, then dinner rice down
      *    to 70 g dry (up to ~-400). More: the bigger rice bowl (+147), up to 3 more rotis, then another banana.
      */
-    private fun adjust(items: List<PlannedItem>, gap: Double): List<PlannedItem> {
+    private fun adjust(items: List<PlannedItem>, gap: Double, locked: Set<Slot> = emptySet()): List<PlannedItem> {
         if (kotlin.math.abs(gap) < 15) return items
         var g = gap
         val out = items.toMutableList()
         fun kcal(id: String) = Foods.get(id).macros.kcal
-        fun at(slot: Slot, id: String) = out.indexOfFirst { it.slot == slot && it.food.id == id }
+        // meals already logged ([locked]) are left as they were
+        fun at(slot: Slot, id: String) = if (slot in locked) -1 else out.indexOfFirst { it.slot == slot && it.food.id == id }
         fun amount(f: Food, part: String) = f.amounts.ifEmpty { Foods.withAmounts(f, null).amounts }[part] ?: 0.0
         fun swap(from: String, to: String) {
-            val i = out.indexOfFirst { it.food.id == from }
+            val i = out.indexOfFirst { it.food.id == from && it.slot !in locked }
             if (i >= 0) { g -= kcal(to) - kcal(from); out[i] = out[i].copy(food = Foods.get(to)) }
         }
         /** Weighed food: down by what's left of the gap, in 5 g steps, to [floor] (0 takes it off the plan). */
@@ -479,14 +508,14 @@ object MealPlan {
         }
         fun one(id: String, slot: Slot) {
             val k = kcal(id)
-            if (g < k / 2) return
+            if (g < k / 2 || slot in locked) return
             val i = out.indexOfLast { it.slot == slot }
             out.add(if (i < 0) out.size else i + 1, PlannedItem(slot, Foods.get(id)))
             g -= k
         }
         /** Weighed extra, in 5 g steps up to [max] g; [step] > 5 for things counted whole. */
         fun more(id: String, part: String, max: Double, slot: Slot, after: String, step: Double = 5.0) {
-            if (g < 7) return
+            if (g < 7 || slot in locked) return
             val perUnit = Foods.withAmounts(Foods.base(id)!!, mapOf(part to 1.0)).macros.kcal
             val n = (Math.round(g / perUnit / step) * step).coerceIn(0.0, max)
             if (n <= 0.0) return

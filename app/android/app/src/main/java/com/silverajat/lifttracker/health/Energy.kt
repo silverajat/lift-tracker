@@ -69,23 +69,9 @@ object Energy {
         val eaten = MealStore.totals(entries).kcal
         val min = now.hour * 60 + now.minute
         val burnedSoFar = e.todayFitbitSoFar?.let { it * e.k } ?: (e.typicalFitbit * e.k * min / 1440.0)
-        // the rest of the plan: planned items not logged yet, item by item (logging the afternoon bread leaves its honey
-        // and Weet-Bix to come). Something logged in a slot that isn't on its plan (another dish, a photo, a custom
-        // entry) stands in for that slot's planned food, so it isn't counted twice; in the bowl, another fruit stands
-        // in for the planned fruit only. The plan's extras still count until logged.
+        // the rest of today's plan (rolling: worked out with what's logged), item by item: see MealPlan.remaining
         val mp = com.silverajat.lifttracker.meals.MealPlan
-        val plan = mp.day(date)
-        val fruits = mp.allFruits.toSet() + setOf("papaya", "pineapple")
-        fun covered(p: com.silverajat.lifttracker.meals.PlannedItem): Boolean {
-            val inSlot = entries.filter { it.slot == p.slot }
-            if (inSlot.any { it.foodId == p.food.id }) return true
-            if (mp.isExtra(p.food.id)) return false
-            val plannedIds = plan.filter { it.slot == p.slot }.map { it.food.id }.toSet()
-            val subs = inSlot.filter { it.foodId == null || it.foodId !in plannedIds }
-            return if (p.slot == com.silverajat.lifttracker.meals.Slot.YOGHURT) p.food.id in fruits && subs.any { it.foodId in fruits }
-                else subs.isNotEmpty()
-        }
-        val rest = if (entries.isEmpty()) emptyList() else plan.filter { !it.optional && !covered(it) }
+        val rest = if (entries.isEmpty()) emptyList() else mp.remaining(mp.day(date, entries), entries)
         return TodayNet(
             soFar = (eaten - burnedSoFar).roundToInt(),
             endOfDay = (eaten + rest.sumOf { it.food.macros.kcal } - e.burnedToday(min)).roundToInt(),

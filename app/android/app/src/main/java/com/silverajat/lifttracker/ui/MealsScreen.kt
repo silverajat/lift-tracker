@@ -94,8 +94,9 @@ fun MealsScreen(hub: HubViewModel, startOnLog: Boolean = false) {
             while (true) { hub.refreshFuel(); kotlinx.coroutines.delay(60_000) }
         }
     }
-    val plan = remember(date, date in sportDays, planHome, fuel) { MealPlan.day(date) }
-    val adjusted = remember(date, planHome, fuel) { MealPlan.adjusted(date) }
+    // rolling: meals already logged stay as they were, changes go to the ones still to come
+    val plan = remember(date, date in sportDays, planHome, fuel, entries) { MealPlan.day(date, entries) }
+    val adjusted = remember(plan) { (plan.filter { !it.optional }.sumOf { it.food.macros.kcal } - MealPlan.baseTotal(date)).roundToInt() }
 
     var editing by remember { mutableStateOf<MealEntry?>(null) }
     var timing by remember { mutableStateOf<MealEntry?>(null) }
