@@ -99,7 +99,8 @@ fun MealsScreen(hub: HubViewModel, startOnLog: Boolean = false) {
     val rest = remember(plan) { plan.filter { !it.optional }.fold(com.silverajat.lifttracker.meals.Macros.ZERO) { a, p -> a + p.food.macros } }
     // the whole day as planned before anything's logged (for the choice of mains)
     val fullPlan = remember(date, planHome, fuel) { MealPlan.day(date) }
-    val adjusted = remember(plan, entries) { (MealStore.totals(entries).kcal + rest.kcal - MealPlan.baseTotal(date)).roundToInt() }
+    // today's aim against a usual day's plan (what you ate doesn't change it: that's the Net tab's verdict)
+    val adjusted = remember(date, planHome, fuel) { com.silverajat.lifttracker.meals.ActivityFuel.aim(date)?.let { (it - MealPlan.baseTotal(date)).roundToInt() } ?: 0 }
 
     var editing by remember { mutableStateOf<MealEntry?>(null) }
     var timing by remember { mutableStateOf<MealEntry?>(null) }
@@ -162,7 +163,7 @@ fun MealsScreen(hub: HubViewModel, startOnLog: Boolean = false) {
                         Text(if (date == today) "Today" else date.format(dateFmt), style = MaterialTheme.typography.headlineMedium)
                     }
                     if (date == today) Text(date.format(dateFmt), color = C.Muted)
-                    if (date == today && kotlin.math.abs(adjusted) >= 50) Text("Plan %+d kcal today".format(adjusted), color = C.Muted,
+                    if (date == today && kotlin.math.abs(adjusted) >= 50) Text("Aim %+d kcal vs a usual day".format(adjusted), color = C.Muted,
                         style = MaterialTheme.typography.labelMedium)
                 }
                 IconButton(onClick = { hub.setDate(date.plusDays(1)) }, enabled = date < today) {
@@ -189,9 +190,9 @@ fun MealsScreen(hub: HubViewModel, startOnLog: Boolean = false) {
             // with a plan aim the targets are the day as planned: what you've had plus the rest of the plan (its trims and
             // extras change carbs only; protein stays your target, so a low-protein meal out still shows)
             val eaten = MealStore.totals(entries)
-            val tgPlan = if (fuelAim == null) tg else (eaten + rest).let { pm ->
-                tg.copy(fat = maxOf(tg.fat, kotlin.math.ceil(pm.fat).toInt()), carbs = pm.carbs.roundToInt().coerceAtLeast(0))
-            }
+            // fat's ceiling is the day's plan as planned (it only moves carbs), not what you've eaten, so fat over shows
+            val tgPlan = if (fuelAim == null) tg else tg.copy(fat = maxOf(tg.fat, kotlin.math.ceil(MealPlan.plannedTotal(date).fat).toInt()),
+                carbs = (eaten + rest).carbs.roundToInt().coerceAtLeast(0))
             MacroCard(eaten, tgPlan, date == today, rest.takeIf { fuelAim != null })
         }
 
@@ -633,10 +634,12 @@ private fun MacroCard(t: Macros, tg: com.silverajat.lifttracker.meals.DayTargets
 private fun advice(t: Macros, tg: com.silverajat.lifttracker.meals.DayTargets, rest: Macros?): String? {
     if (rest != null) {
         val end = t + rest
-        val p = tg.protein - end.protein; val f = end.fat - tg.fat
+        val p = tg.protein - end.protein; val f = end.fat - tg.fat; val over = end.kcal - tg.kcal
         return when {
             f > 5 -> "Fat's over: plain rice and steamed sides for the rest of today"
             p > 20 -> "%d g protein short with the rest of the plan: add a shake or a Meiji (32 g)".format(p.roundToInt())
+            over > 150 && rest.kcal >= 50 -> "Eat the rest of the plan; the %,d over comes off the next few days".format(over.roundToInt())
+            over > 150 -> "%,d over today's aim; it comes off the next few days".format(over.roundToInt())
             rest.kcal >= 50 -> "Eat the rest of the plan"
             else -> "Targets hit"
         }
