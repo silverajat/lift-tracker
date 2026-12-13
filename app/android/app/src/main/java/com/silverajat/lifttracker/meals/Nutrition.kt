@@ -503,7 +503,9 @@ object MealPlan {
             val subs = inSlot.filter { it.foodId == null || (it.foodId !in plannedIds && !isExtra(it.foodId)) }
             // something else stands in for the meal only if it's a meal's worth (half of what was planned there): an
             // 80 kcal kopi logged at lunch is on top of the salad, not instead of it
-            val planned = plan.filter { it.slot == p.slot && !it.optional && !isExtra(it.food.id) }.sumOf { it.food.macros.kcal }
+            // (against what's still uncovered there: SG coconut water logged before switching home covers the home one)
+            val planned = plan.filter { it.slot == p.slot && !it.optional && !isExtra(it.food.id) && inSlot.none { e -> e.foodId == it.food.id } }
+                .sumOf { it.food.macros.kcal }
             val meal = subs.filter { it.foodId !in fruits }.sumOf { it.macros.kcal } >= 0.5 * planned
             return if (p.slot == Slot.YOGHURT) (meal && subs.any { it.foodId == null }) || (p.food.id in fruits && subs.any { it.foodId in fruits })
                 else meal

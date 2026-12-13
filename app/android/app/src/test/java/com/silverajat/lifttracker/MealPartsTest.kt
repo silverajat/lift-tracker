@@ -330,4 +330,16 @@ class MealPartsTest {
         assertTrue(plan.none { it.slot == slot("DINNER") })
         assertTrue(plan.any { it.slot == slot("LUNCH") })
     }
+
+    @Test fun aSingaporeBreakfastCoversTheHomeOneAfterSwitching() {
+        // breakfast logged on the Singapore plan, then Where I am switched to home the same day
+        val m = com.silverajat.lifttracker.meals.MealPlan
+        val d = java.time.LocalDate.of(2026, 12, 13)
+        try {
+            m.home = false
+            val sg = m.day(d).filter { it.slot == slot("BREAKFAST") }.mapIndexed { i, p -> logged(d, p, 420 + i) }
+            m.home = true
+            assertTrue(m.day(d, sg, ms(d, 16 * 60)).none { it.slot == slot("BREAKFAST") })
+        } finally { m.home = false }
+    }
 }

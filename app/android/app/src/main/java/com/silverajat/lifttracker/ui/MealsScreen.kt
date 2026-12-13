@@ -338,6 +338,8 @@ private fun PlanTable(plan: List<com.silverajat.lifttracker.meals.PlannedItem>, 
                 toCome.forEach { p ->
                     val g = amount.find(p.food.name)?.groupValues?.get(1)
                     line(short(p.food) + (g?.let { " $it" } ?: ""), p.food.macros.kcal, p.food.macros.protein, false)
+                    // a dish of parts (the dinner bowl, roti and sabzi): what goes in it, weighed
+                    recipe(p.food)?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = C.Muted, modifier = Modifier.padding(end = 104.dp)) }
                 }
             }
             Row(Modifier.padding(top = 6.dp)) {
@@ -349,6 +351,21 @@ private fun PlanTable(plan: List<com.silverajat.lifttracker.meals.PlannedItem>, 
             }
         }
     }
+}
+
+/** What goes in a dish of parts, as planned: "85 g red rice, 150 g sweet potato, …" (null for a single food or the shake). */
+private fun recipe(f: Food): String? {
+    if (f.id == "shake" || f.id == "home_shake") return null
+    val w = if (f.parts.isEmpty()) Foods.withAmounts(f, null) else f
+    if (w.parts.size < 2) return null
+    fun n(v: Double) = if (v == Math.floor(v)) "%.0f".format(v) else "%.1f".format(v)
+    return w.parts.mapNotNull { p ->
+        val v = w.amounts[p.key] ?: p.default
+        if (v <= 0.0) null
+        else if (p.unit == "roti") "${n(v)} ${if (v == 1.0) "roti" else "rotis"}"
+        else if (p.key == "oil") "${n(v)} g oil"
+        else "${n(v)} ${p.unit} ${p.label.substringBefore(",").substringBefore(" (").lowercase()}"
+    }.joinToString(", ").ifEmpty { null }
 }
 
 private fun short(f: Food): String = when (f.id) {
@@ -367,7 +384,8 @@ private fun short(f: Food): String = when (f.id) {
     "mayvers10" -> "Peanut butter"
     "jam" -> "Black cherry spread"
     "sleep_tea" -> "Sleep tea"
-    "home_bowl", "home_bowl_sport" -> "Dinner bowl"
+    "home_bowl" -> "Dinner bowl"
+    "home_bowl_sport" -> "Dinner bowl, more rice"
     "home_dal_bowl" -> "Roti and sabzi"
     "home_shake" -> "Shake"
     "weetbix", "weetbix_bowl" -> "Weet-Bix"
