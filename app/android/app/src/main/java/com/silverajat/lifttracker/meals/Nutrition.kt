@@ -478,7 +478,9 @@ object MealPlan {
         var g = gap
         val out = items.toMutableList()
         fun kcal(id: String) = Foods.get(id).macros.kcal
-        // meals already logged ([locked]) are left as they were
+        // meals already logged ([locked]) are left as they were; the afternoon snack can still take more (it's eaten
+        // whenever, 13 Dec), but what's in it isn't trimmed once logged
+        val noAdding = locked - Slot.SNACK
         fun at(slot: Slot, id: String) = if (slot in locked) -1 else out.indexOfFirst { it.slot == slot && it.food.id == id }
         fun amount(f: Food, part: String) = f.amounts.ifEmpty { Foods.withAmounts(f, null).amounts }[part] ?: 0.0
         fun swap(from: String, to: String) {
@@ -508,14 +510,14 @@ object MealPlan {
         }
         fun one(id: String, slot: Slot) {
             val k = kcal(id)
-            if (g < k / 2 || slot in locked) return
+            if (g < k / 2 || slot in noAdding) return
             val i = out.indexOfLast { it.slot == slot }
             out.add(if (i < 0) out.size else i + 1, PlannedItem(slot, Foods.get(id)))
             g -= k
         }
         /** Weighed extra, in 5 g steps up to [max] g; [step] > 5 for things counted whole. */
         fun more(id: String, part: String, max: Double, slot: Slot, after: String, step: Double = 5.0) {
-            if (g < 7 || slot in locked) return
+            if (g < 7 || slot in noAdding) return
             val perUnit = Foods.withAmounts(Foods.base(id)!!, mapOf(part to 1.0)).macros.kcal
             val n = (Math.round(g / perUnit / step) * step).coerceIn(0.0, max)
             if (n <= 0.0) return

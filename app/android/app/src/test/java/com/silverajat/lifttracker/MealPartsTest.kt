@@ -137,6 +137,10 @@ class MealPartsTest {
             assertTrue(plan.none { it.slot == com.silverajat.lifttracker.meals.Slot.LUNCH && it.food.id == "chicken_rice" })
             val total = eaten.sumOf { it.macros.kcal } + m.remaining(plan, eaten).sumOf { it.food.macros.kcal }
             assertEquals(base + 300, total, 60.0)
+            // the afternoon snack already logged too: extras can still go in it (it's eaten whenever)
+            val withSnack = eaten + m.day(d).filter { it.slot == com.silverajat.lifttracker.meals.Slot.SNACK }.map { log(it.slot, it.food.id) }
+            fuel.set(mapOf(d to (base + 600).toInt()))
+            assertTrue(m.day(d, withSnack).any { it.slot == com.silverajat.lifttracker.meals.Slot.SNACK && m.isExtra(it.food.id) })
             // a big lunch instead (+300 over plan) with the aim back at base: the rest of the day trims for it
             fuel.set(mapOf(d to base.toInt()))
             val bigLunch = eaten + com.silverajat.lifttracker.meals.MealEntry("x", d, com.silverajat.lifttracker.meals.Slot.LUNCH, null, "extra", com.silverajat.lifttracker.meals.Macros(300.0, 8.0, 45.0, 9.0), 0)
