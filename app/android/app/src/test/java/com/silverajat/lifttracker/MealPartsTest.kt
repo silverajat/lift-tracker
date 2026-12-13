@@ -311,7 +311,7 @@ class MealPartsTest {
         val d = java.time.LocalDate.of(2026, 12, 14)
         m.home = true
         try {
-            fuel.set(mapOf(d to m.range(d).endInclusive.toInt() - 100))
+            fuel.set(mapOf(d to m.range(d).endInclusive.toInt()))
             val brownie = com.silverajat.lifttracker.meals.MealEntry("b", d, slot("SNACK"), null, "brownie",
                 com.silverajat.lifttracker.meals.Macros(300.0, 30.0, 30.0, 8.0), ms(d, 11 * 60))
             val lunch = m.day(d).first { it.slot == slot("LUNCH") && !m.isExtra(it.food.id) }
