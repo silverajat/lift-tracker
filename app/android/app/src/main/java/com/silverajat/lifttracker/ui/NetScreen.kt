@@ -70,6 +70,9 @@ fun LazyListScope.netItems(a: Analysis.Result?, todayEntries: List<MealEntry>, g
                 val target = Energy.todayTarget(e, today, nowMin) ?: goal
                 val off = t.endOfDay - target            // = what you'll have eaten - the plan's aim
                 val burnDiff = if (aim != null) Energy.burnVsPlan(e, today, nowMin) else 0
+                // "by design" only when the plan itself asks for it (payback or the weight range), not on a quiet day
+                val byDesign = if (aim != null) Energy.aimNet(e, today, nowMin) else 0
+                val late = LocalTime.now().hour >= 21 && t.mainsToCome.isNotEmpty()
                 Row(verticalAlignment = Alignment.Bottom) {
                     Text(signedKcal(t.endOfDay), style = MaterialTheme.typography.displayMedium.merge(Tnum),
                         color = if (todayEntries.isEmpty()) C.Muted else netColor(off, 0))
@@ -81,8 +84,9 @@ fun LazyListScope.netItems(a: Analysis.Result?, todayEntries: List<MealEntry>, g
                     style = MaterialTheme.typography.bodyMedium, color = C.Muted)
                 Text(when {
                     todayEntries.isEmpty() -> aim?.let { "Today's plan: ${"%,d".format(it)} kcal." } ?: ""
-                    abs(off) <= 150 && target < -150 -> "On plan ✓ a lighter day by design"
-                    abs(off) <= 150 && target > 150 -> "On plan ✓ a bigger day by design"
+                    late -> "${t.mainsToCome.joinToString(" and ") { it.title }} isn't logged yet."
+                    abs(off) <= 150 && byDesign < -150 -> "On plan ✓ a lighter day by design"
+                    abs(off) <= 150 && byDesign > 150 -> "On plan ✓ a bigger day by design"
                     abs(off) <= 150 -> "On plan ✓"
                     off < 0 -> "Eat about ${"%,d".format(-off)} more than the plan today."
                     else -> "${"%,d".format(off)} over today's plan: the next few days' plans take it off."

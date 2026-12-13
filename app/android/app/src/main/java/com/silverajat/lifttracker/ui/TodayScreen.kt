@@ -291,8 +291,9 @@ fun TodayContent(
                 Card(Modifier.fillMaxWidth(), onClick = onOpenNet) {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Row(verticalAlignment = Alignment.Bottom) {
-                            Text(signedKcal(t.endOfDay), style = MaterialTheme.typography.displaySmall.merge(Tnum), color = netColor(t.endOfDay, g))
-                            Text("  today, plan ${signedKcal(g)}", style = MaterialTheme.typography.bodyMedium, color = C.Muted,
+                            Text(signedKcal(t.endOfDay), style = MaterialTheme.typography.displaySmall.merge(Tnum),
+                                color = if (u.food.isEmpty()) C.Muted else netColor(t.endOfDay, g))
+                            Text(if (u.food.isEmpty()) "  nothing logged yet" else "  today, plan ${signedKcal(g)}", style = MaterialTheme.typography.bodyMedium, color = C.Muted,
                                 modifier = Modifier.padding(bottom = 6.dp))
                         }
                         e.avgNet?.let { n ->

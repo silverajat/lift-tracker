@@ -293,13 +293,14 @@ object Insights {
         val goal = Energy.todayTarget(a.energy, date, now.hour * 60 + now.minute) ?: 0
         if (entries.isNotEmpty()) {
             val t = Energy.today(a.energy, entries, date, now)
-            lines += "Net ${signed(t.endOfDay)} vs the plan's ${signed(goal)}" + when {
+            lines += if (t.mainsToCome.isNotEmpty()) "${t.mainsToCome.joinToString(" and ") { it.title }} isn't logged yet: log it so today counts."
+            else "Net ${signed(t.endOfDay)} vs the plan's ${signed(goal)}" + when {
                 abs(t.endOfDay - goal) <= 150 -> ": nailed it 🎯."
                 t.endOfDay < goal -> ": a bit under."
                 else -> ": a bit over."
             }
             val streak = a.energy.days.reversed().takeWhile { it.net != null && abs(it.net - Energy.aimNet(a.energy, it.date)) <= 250 }.size +
-                (if (abs(t.endOfDay - goal) <= 250) 1 else 0)
+                (if (t.mainsToCome.isEmpty() && abs(t.endOfDay - goal) <= 250) 1 else 0)
             if (streak >= 3) lines += "$streak days on target in a row 🔥"
         } else lines += "No food logged today, so no net calories."
         // the same need and bedtime as the Sleep page

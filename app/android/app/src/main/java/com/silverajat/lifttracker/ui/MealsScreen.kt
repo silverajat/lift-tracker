@@ -94,9 +94,12 @@ fun MealsScreen(hub: HubViewModel, startOnLog: Boolean = false) {
             while (true) { hub.refreshFuel(); kotlinx.coroutines.delay(60_000) }
         }
     }
-    // rolling: meals already logged stay as they were, changes go to the ones still to come
+    // rolling: what's still to eat today, given what's logged (what you've had stays as it was)
     val plan = remember(date, date in sportDays, planHome, fuel, entries) { MealPlan.day(date, entries) }
-    val adjusted = remember(plan) { (plan.filter { !it.optional }.sumOf { it.food.macros.kcal } - MealPlan.baseTotal(date)).roundToInt() }
+    val rest = remember(plan) { plan.filter { !it.optional }.fold(com.silverajat.lifttracker.meals.Macros.ZERO) { a, p -> a + p.food.macros } }
+    // the whole day as planned before anything's logged (for the choice of mains)
+    val fullPlan = remember(date, planHome, fuel) { MealPlan.day(date) }
+    val adjusted = remember(plan, entries) { (MealStore.totals(entries).kcal + rest.kcal - MealPlan.baseTotal(date)).roundToInt() }
 
     var editing by remember { mutableStateOf<MealEntry?>(null) }
     var timing by remember { mutableStateOf<MealEntry?>(null) }
@@ -159,7 +162,7 @@ fun MealsScreen(hub: HubViewModel, startOnLog: Boolean = false) {
                         Text(if (date == today) "Today" else date.format(dateFmt), style = MaterialTheme.typography.headlineMedium)
                     }
                     if (date == today) Text(date.format(dateFmt), color = C.Muted)
-                    if (kotlin.math.abs(adjusted) >= 50) Text("Plan %+d kcal today".format(adjusted), color = C.Muted,
+                    if (date == today && kotlin.math.abs(adjusted) >= 50) Text("Plan %+d kcal today".format(adjusted), color = C.Muted,
                         style = MaterialTheme.typography.labelMedium)
                 }
                 IconButton(onClick = { hub.setDate(date.plusDays(1)) }, enabled = date < today) {
@@ -183,11 +186,13 @@ fun MealsScreen(hub: HubViewModel, startOnLog: Boolean = false) {
                 }, goal)
             // with a plan aim the targets follow the plan itself: its trims and extras change carbs only, so fat's
             // ceiling is never under what the plan holds (12 Dec final review: "Fat's over" fired on the plan as eaten)
-            val tgPlan = if (fuelAim == null) tg else MealPlan.plannedTotal(date).let { pm ->
-                val fat = maxOf(tg.fat, kotlin.math.ceil(pm.fat).toInt())
-                tg.copy(fat = fat, carbs = ((tg.kcal - tg.protein * 4 - fat * 9) / 4).coerceAtLeast(0))
+            // with a plan aim the targets are the day as planned: what you've had plus the rest of the plan (its trims and
+            // extras change carbs only; protein stays your target, so a low-protein meal out still shows)
+            val eaten = MealStore.totals(entries)
+            val tgPlan = if (fuelAim == null) tg else (eaten + rest).let { pm ->
+                tg.copy(fat = maxOf(tg.fat, kotlin.math.ceil(pm.fat).toInt()), carbs = pm.carbs.roundToInt().coerceAtLeast(0))
             }
-            MacroCard(MealStore.totals(entries), tgPlan, date == today)
+            MacroCard(eaten, tgPlan, date == today, rest.takeIf { fuelAim != null })
         }
 
         // ---- the day's plan at a glance ----
@@ -216,23 +221,25 @@ fun MealsScreen(hub: HubViewModel, startOnLog: Boolean = false) {
                             LoggedRow(e, zone, walk = if (isMain) walks[e.id] else null, onClick = { editing = e }, onTime = { timing = e })
                         }
 
-                        // planned items not yet logged
+                        // what's still to come here ([plan] is only that), as planned
                         val loggedIds = logged.mapNotNull { it.foodId }.toSet()
+                        val mainLogged = logged.any { it.foodId == null || !MealPlan.isExtra(it.foodId) }
                         val options: List<Food> = when {
-                            // a main: the choice of mains until one is logged; the plan's extras here (more rotis, extra
-                            // rice) stay on offer after it
+                            // a main: the choice of mains until one is logged (an extra logged first doesn't count);
+                            // the plan's extras here (more rotis, extra rice) are on offer alongside
                             isMain -> {
-                                val extras = plannedHere.map { it.food }.filter { MealPlan.isExtra(it.id) && it.id !in loggedIds }
-                                if (logged.isNotEmpty()) extras
-                                else (plan.filter { (it.slot == Slot.LUNCH || it.slot == Slot.DINNER) && !MealPlan.isExtra(it.food.id) }.map { it.food } +
-                                    listOf(Foods.get("chicken_rice"), Foods.get("chicken_rice_plain"), Foods.get("mixed_rice"), Foods.get("mixed_rice_red"),
-                                        MealPlan.salad(date.dayOfWeek)) + extras).distinctBy { it.id }
+                                val extras = plannedHere.map { it.food }.filter { MealPlan.isExtra(it.id) }
+                                if (mainLogged) extras
+                                else (plannedHere.map { it.food }.filter { !MealPlan.isExtra(it.id) } +
+                                    fullPlan.filter { (it.slot == Slot.LUNCH || it.slot == Slot.DINNER) && !MealPlan.isExtra(it.food.id) }.map { it.food } +
+                                    (if (MealPlan.homeOn(date)) emptyList() else listOf(Foods.get("chicken_rice"), Foods.get("chicken_rice_plain"), Foods.get("mixed_rice"),
+                                        Foods.get("mixed_rice_red"), MealPlan.salad(date.dayOfWeek))) + extras).distinctBy { it.id }
                             }
                             slot == Slot.EXTRA -> listOf(Foods.get("meiji"), Foods.get("konjac"))
-                            // the bowl: today's planned items first, then any of your fruits
-                            slot == Slot.YOGHURT -> (plannedHere.map { it.food } + MealPlan.allFruits.map { Foods.get(it) })
-                                .distinctBy { it.id }.filter { it.id !in loggedIds }
-                            else -> plannedHere.map { it.food }.filter { it.id !in loggedIds }
+                            // the bowl: what's still to come first, then any of your fruits
+                            slot == Slot.YOGHURT -> (plannedHere.map { it.food } + MealPlan.allFruits.map { Foods.get(it) }.filter { it.id !in loggedIds })
+                                .distinctBy { it.id }
+                            else -> plannedHere.map { it.food }
                         }
                         val suggested = if (isMain) plannedHere.firstOrNull { !MealPlan.isExtra(it.food.id) }?.food?.id else null
                         if (options.isNotEmpty()) {
@@ -278,12 +285,27 @@ fun MealsScreen(hub: HubViewModel, startOnLog: Boolean = false) {
     }
 }
 
-/** The day's plan as a table: what to eat at each meal, with calories and protein. */
+/**
+ * The day's plan as a table: what to eat at each meal, with calories and protein. What you've logged is shown as
+ * eaten (muted, ✓) and what's still to come as planned; the day total is the two together.
+ */
 @Composable
 private fun PlanTable(plan: List<com.silverajat.lifttracker.meals.PlannedItem>, entries: List<MealEntry>, aim: Int, yesterday: Int?) {
-    val done = entries.map { it.slot }.toSet()
     val amount = Regex(""",\s*([\d.]+\s*(g|ml))\s*$""")
     val items = plan.filter { !it.optional }
+    val eatenTotal = MealStore.totals(entries)
+    @Composable
+    fun line(name: String, kcal: Double, protein: Double, done: Boolean) {
+        val c = if (done) C.Muted else C.Text
+        Row(verticalAlignment = Alignment.Top) {
+            Text((if (done) "✓ " else "") + name, style = MaterialTheme.typography.bodyMedium, color = c,
+                modifier = Modifier.weight(1f), maxLines = 2)
+            Text("%.0f".format(kcal), style = MaterialTheme.typography.bodyMedium.merge(Tnum), color = c,
+                modifier = Modifier.width(48.dp), textAlign = androidx.compose.ui.text.style.TextAlign.End)
+            Text("%.0f g".format(protein), style = MaterialTheme.typography.bodyMedium.merge(Tnum), color = c,
+                modifier = Modifier.width(56.dp), textAlign = androidx.compose.ui.text.style.TextAlign.End)
+        }
+    }
     Card(Modifier.fillMaxWidth()) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row {
@@ -297,27 +319,28 @@ private fun PlanTable(plan: List<com.silverajat.lifttracker.meals.PlannedItem>, 
                 Text("protein", style = MaterialTheme.typography.labelMedium, color = C.Muted, modifier = Modifier.width(56.dp),
                     textAlign = androidx.compose.ui.text.style.TextAlign.End)
             }
-            items.groupBy { it.slot }.forEach { (slot, rows) ->
-                val c = if (slot in done) C.Muted else C.Text
-                Text(slot.title + if (slot in done) "  ✓" else "", style = MaterialTheme.typography.labelLarge,
-                    color = if (slot in done) C.Done else C.Accent, modifier = Modifier.padding(top = 4.dp))
-                rows.forEach { p ->
+            Slot.entries.forEach { slot ->
+                val had = entries.filter { it.slot == slot }.sortedBy { it.timeMs }
+                val toCome = items.filter { it.slot == slot }
+                if (had.isEmpty() && toCome.isEmpty()) return@forEach
+                val done = had.isNotEmpty() && toCome.isEmpty()
+                Text(slot.title, style = MaterialTheme.typography.labelLarge,
+                    color = if (done) C.Done else C.Accent, modifier = Modifier.padding(top = 4.dp))
+                had.forEach { e ->
+                    val g = amount.find(e.name)?.groupValues?.get(1)
+                    val n = e.foodId?.let { Foods.base(it) }?.let { short(it.copy(name = e.name, macros = e.macros)) } ?: e.name.substringBefore(",")
+                    line(n + (g?.let { " $it" } ?: ""), e.macros.kcal, e.macros.protein, true)
+                }
+                toCome.forEach { p ->
                     val g = amount.find(p.food.name)?.groupValues?.get(1)
-                    Row(verticalAlignment = Alignment.Top) {
-                        Text(short(p.food) + (g?.let { " $it" } ?: ""), style = MaterialTheme.typography.bodyMedium, color = c,
-                            modifier = Modifier.weight(1f), maxLines = 2)
-                        Text("%.0f".format(p.food.macros.kcal), style = MaterialTheme.typography.bodyMedium.merge(Tnum), color = c,
-                            modifier = Modifier.width(48.dp), textAlign = androidx.compose.ui.text.style.TextAlign.End)
-                        Text("%.0f g".format(p.food.macros.protein), style = MaterialTheme.typography.bodyMedium.merge(Tnum), color = c,
-                            modifier = Modifier.width(56.dp), textAlign = androidx.compose.ui.text.style.TextAlign.End)
-                    }
+                    line(short(p.food) + (g?.let { " $it" } ?: ""), p.food.macros.kcal, p.food.macros.protein, false)
                 }
             }
             Row(Modifier.padding(top = 6.dp)) {
                 Text("Day", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                Text("%.0f".format(items.sumOf { it.food.macros.kcal }), style = MaterialTheme.typography.titleSmall.merge(Tnum),
+                Text("%.0f".format(eatenTotal.kcal + items.sumOf { it.food.macros.kcal }), style = MaterialTheme.typography.titleSmall.merge(Tnum),
                     modifier = Modifier.width(48.dp), textAlign = androidx.compose.ui.text.style.TextAlign.End)
-                Text("%.0f g".format(items.sumOf { it.food.macros.protein }), style = MaterialTheme.typography.titleSmall.merge(Tnum),
+                Text("%.0f g".format(eatenTotal.protein + items.sumOf { it.food.macros.protein }), style = MaterialTheme.typography.titleSmall.merge(Tnum),
                     modifier = Modifier.width(56.dp), textAlign = androidx.compose.ui.text.style.TextAlign.End)
             }
         }
@@ -587,7 +610,7 @@ private fun WeightDialog(onDismiss: () -> Unit, onSave: (Double) -> Unit) {
 
 /** The day's calories and macros against the recomp targets, and the one thing to do next. */
 @Composable
-private fun MacroCard(t: Macros, tg: com.silverajat.lifttracker.meals.DayTargets, today: Boolean) {
+private fun MacroCard(t: Macros, tg: com.silverajat.lifttracker.meals.DayTargets, today: Boolean, rest: Macros? = null) {
     Card(Modifier.fillMaxWidth()) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.Bottom) {
@@ -598,13 +621,26 @@ private fun MacroCard(t: Macros, tg: com.silverajat.lifttracker.meals.DayTargets
             MacroBar("Carbs", t.carbs, tg.carbs.toDouble(), Plate.Yellow)
             MacroBar("Fat", t.fat, tg.fat.toDouble(), Plate.Red, ceiling = true)
             MacroBar("Fibre", t.fibre, tg.fibre.toDouble(), Plate.Green)
-            if (today) advice(t, tg)?.let { Text(it, style = MaterialTheme.typography.titleSmall, color = C.Accent) }
+            if (today) advice(t, tg, rest)?.let { Text(it, style = MaterialTheme.typography.titleSmall, color = C.Accent) }
         }
     }
 }
 
-/** One recommendation: the biggest gap first. */
-private fun advice(t: Macros, tg: com.silverajat.lifttracker.meals.DayTargets): String? {
+/**
+ * One recommendation: the biggest gap first. With a plan, by the end of the day if you eat the rest of it ([rest]):
+ * the plan already sees to calories and carbs, so only protein short of target or fat over is worth saying.
+ */
+private fun advice(t: Macros, tg: com.silverajat.lifttracker.meals.DayTargets, rest: Macros?): String? {
+    if (rest != null) {
+        val end = t + rest
+        val p = tg.protein - end.protein; val f = end.fat - tg.fat
+        return when {
+            f > 5 -> "Fat's over: plain rice and steamed sides for the rest of today"
+            p > 20 -> "%d g protein short with the rest of the plan: add a shake or a Meiji (32 g)".format(p.roundToInt())
+            rest.kcal >= 50 -> "Eat the rest of the plan"
+            else -> "Targets hit"
+        }
+    }
     val p = tg.protein - t.protein; val c = tg.carbs - t.carbs; val f = t.fat - tg.fat
     return when {
         f > 5 -> "Fat's over: plain rice and steamed sides for the rest of today"

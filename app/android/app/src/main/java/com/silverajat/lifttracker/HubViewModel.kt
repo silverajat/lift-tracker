@@ -52,13 +52,20 @@ class HubViewModel(app: Application) : AndroidViewModel(app) {
     private val chatStore = ChatStore(app.filesDir)
     private val sessions = SessionStore(app)
     private val prefs = app.getSharedPreferences("hub", Context.MODE_PRIVATE)
-    private val _planHome = MutableStateFlow(prefs.getBoolean("plan_home", false).also { com.silverajat.lifttracker.meals.MealPlan.home = it; com.silverajat.lifttracker.data.Place.gym = if (it) "home" else "sg" })
+    private val _planHome = MutableStateFlow(prefs.getBoolean("plan_home", false).also {
+        com.silverajat.lifttracker.meals.MealPlan.home = it
+        com.silverajat.lifttracker.meals.MealPlan.loadPlaces(prefs.getString("plan_places", null), it)
+        com.silverajat.lifttracker.data.Place.gym = if (it) "home" else "sg"
+    })
     /** Meal plan: at home in Indonesia (vegetarian) instead of Singapore. */
     val planHome: StateFlow<Boolean> = _planHome
     fun setPlanHome(on: Boolean) {
-        com.silverajat.lifttracker.meals.MealPlan.home = on
+        val mp = com.silverajat.lifttracker.meals.MealPlan
+        mp.home = on
+        // from today on; days before keep the plan they had
+        mp.places = mp.places + (LocalDate.now(zone) to on)
         com.silverajat.lifttracker.data.Place.gym = if (on) "home" else "sg"
-        prefs.edit().putBoolean("plan_home", on).apply()
+        prefs.edit().putBoolean("plan_home", on).putString("plan_places", mp.savePlaces()).apply()
         _planHome.value = on
         refreshAnalysis()   // the logged-day threshold and today's numbers follow the plan
     }
@@ -394,6 +401,14 @@ class HubViewModel(app: Application) : AndroidViewModel(app) {
     fun refreshAnalysis() {
         viewModelScope.launch {
             val today = LocalDate.now(zone)
+            // past midnight: the Food tab and today's log move to the new day here too, since this runs first on resume
+            // (13 Dec review: only refreshFuel checked, and this had already moved analysisDate on, so food logged
+            // after midnight went into yesterday)
+            if (today != analysisDate) {
+                if (_date.value == analysisDate) _date.value = today
+                _entries.value = meals.day(_date.value)
+                _todayEntries.value = meals.day(today)
+            }
             analysisDate = today
             _analysis.value = withContext(Dispatchers.Default) {
                 runCatching {

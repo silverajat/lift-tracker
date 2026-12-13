@@ -20,18 +20,18 @@ class FuelTest {
     )
     private fun gap(r: Energy.Result, d: LocalDate = tue, days: Long = 0) = Energy.planGaps(r, tue, days).getValue(d) - (r.k * 2200).toInt()
 
-    @Test fun sportOnItsOwnIsEatenBackMostlyNextDay() {
-        assertEquals(300, gap(result(mapOf(tue.minusDays(1) to -500))))
+    @Test fun sportOnItsOwnIsEatenBackOverTheWeek() {
+        assertEquals(150, gap(result(mapOf(tue.minusDays(1) to -500))))   // 30% the next day
     }
 
     @Test fun aBigDayIsPaidBackOverDays() {
-        assertEquals(-600, gap(result(mapOf(tue.minusDays(1) to 1000))))
+        assertEquals(-300, gap(result(mapOf(tue.minusDays(1) to 1000))))
     }
 
     @Test fun aPaybackDayIsntPaidBackAgain() {
-        // Sunday +800; Monday's plan meant -480 and he landed -500: only Monday's 20 extra and Sunday's later shares are owed
+        // Sunday +800; Monday's plan meant -240 and he landed there: only Sunday's second share (20%) is owed
         val sun = tue.minusDays(2); val mon = tue.minusDays(1)
-        assertEquals(-(0.6 * -20 + 0.25 * 800).toInt(), gap(result(mapOf(sun to 800, mon to -500))))
+        assertEquals(-(0.2 * 800).toInt(), gap(result(mapOf(sun to 800, mon to -240))))
     }
 
     @Test fun daysBeforeThePlanArentOwedTheNudge() {
@@ -40,7 +40,7 @@ class FuelTest {
         val r = result(emptyMap(), trend = 57.4).let { r0 -> r0.copy(days = r0.days.filter { it.date < d }.map {
             if (it.date == d.minusDays(1)) it.copy(net = 200, logged = true) else it }) }
         val aim = Energy.planGaps(r, d, 0).getValue(d)
-        assertEquals(2200 - 0.6 * 200 + Energy.rangeNudge(57.4), aim.toDouble(), 1.0)
+        assertEquals(2200 - 0.3 * 200 + Energy.rangeNudge(57.4), aim.toDouble(), 1.0)
     }
 
     @Test fun aDayNotFollowedDoesntRunAway() {
@@ -116,6 +116,29 @@ class FuelTest {
         assertTrue("$kg", kg in 56.9..57.25)
         val (_, later) = simulate(90, 58.0) { 0 }
         assertTrue("$later", later in 56.95..57.05)
+    }
+
+    @Test fun theNightIsProjectedAsSleep() {
+        // 1 AM, asleep since 23:30 until a usual 7:30: the rest of the night is sleep, not awake time (13 Dec review:
+        // projected as awake it added ~500 to the day's burn)
+        val avg = 2800.0 / 1440
+        val r = result(emptyMap()).copy(typicalFitbit = 2800.0, todayFitbitSoFar = 60 * avg * Energy.ASLEEP_RATE, todayReadMin = 60,
+            bedClock = 23 * 60 + 30, sleepMin = 480)
+        assertEquals(2800.0, r.burnedToday(60).toDouble(), 30.0)
+        // up at 6 (the night's sleep synced): from then on it's awake time
+        val up = r.copy(wakeMin = 6 * 60, todayFitbitSoFar = 360 * avg * Energy.ASLEEP_RATE, todayReadMin = 6 * 60)
+        assertTrue(up.burnedToday(6 * 60) > 2800)
+    }
+
+    @Test fun aForgottenDinnerDoesntCount() {
+        val d = tue
+        val plan = com.silverajat.lifttracker.meals.MealPlan.baseTotal(d)
+        fun e(slot: com.silverajat.lifttracker.meals.Slot) = com.silverajat.lifttracker.meals.MealEntry("x", d, slot, null, "x",
+            com.silverajat.lifttracker.meals.Macros(1.0, 0.0, 0.0, 0.0), 0)
+        val noDinner = listOf(e(com.silverajat.lifttracker.meals.Slot.BREAKFAST), e(com.silverajat.lifttracker.meals.Slot.LUNCH))
+        assertTrue(!Energy.complete(noDinner, 0.72 * plan, d))
+        assertTrue(Energy.complete(noDinner + e(com.silverajat.lifttracker.meals.Slot.DINNER), 0.72 * plan, d))
+        assertTrue(Energy.complete(noDinner, 0.95 * plan, d))   // dinner out logged under Extras
     }
 
     @Test fun aWeeklyNightOutStaysInRange() {

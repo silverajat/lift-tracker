@@ -367,8 +367,8 @@ object MealPlan {
      * only on days with sport, for the fuel; mixed rice (~710 kcal, same protein, 3x the fibre) on every other day,
      * gym days included (lifting burns far less than a match). Set 30 Nov.
      */
-    fun mains(d: DayOfWeek, sport: Boolean = false): List<Food> {
-        if (home) return listOf(Foods.get("home_dal_bowl"), Foods.get(if (sport) "home_bowl_sport" else "home_bowl"))
+    fun mains(d: DayOfWeek, sport: Boolean = false, h: Boolean = home): List<Food> {
+        if (h) return listOf(Foods.get("home_dal_bowl"), Foods.get(if (sport) "home_bowl_sport" else "home_bowl"))
         val rice = Foods.get(if (sport) "chicken_rice" else "mixed_rice")
         return if (weekend(d)) listOf(rice, Foods.get("mixed_rice")) else listOf(salad(d), rice)
     }
@@ -378,6 +378,28 @@ object MealPlan {
      * the same day, at maintenance (no sport at home, 11 Dec): ~2,260 kcal, ~126 g protein, ~50 g fat, ~351 g carbs, ~49 g fibre.
      */
     @Volatile var home: Boolean = false
+
+    /**
+     * Where you were from each date on (true: home), from Settings > Where I am, which records the day of each change.
+     * Past days keep the plan they had: judged by today's plan, the days before a switch were owed for a plan that
+     * didn't apply (13 Dec review).
+     */
+    @Volatile var places: Map<LocalDate, Boolean> = emptyMap()
+
+    /** Whether [date] was on the home plan. */
+    fun homeOn(date: LocalDate): Boolean {
+        val p = places
+        if (p.isEmpty()) return home
+        return p.filterKeys { it <= date }.maxByOrNull { it.key }?.value ?: !p.minBy { it.key }.value
+    }
+
+    /** [places] as saved ("2026-12-13=1,..."); with nothing saved yet, home since you flew home on 13 Dec. */
+    fun loadPlaces(saved: String?, homeNow: Boolean) {
+        places = saved?.split(',')?.mapNotNull { e ->
+            e.split('=').takeIf { it.size == 2 }?.let { (d, v) -> runCatching { LocalDate.parse(d) to (v == "1") }.getOrNull() }
+        }?.toMap()?.takeIf { it.isNotEmpty() } ?: if (homeNow) mapOf(LocalDate.of(2026, 12, 13) to true) else emptyMap()
+    }
+    fun savePlaces(): String = places.entries.sortedBy { it.key }.joinToString(",") { "${it.key}=${if (it.value) 1 else 0}" }
 
     /** Local fruit for the yoghurt bowl at home. */
     fun homeFruit(d: DayOfWeek): Food = Foods.get(when (d) {
@@ -390,7 +412,7 @@ object MealPlan {
     })
 
     private fun homeDay(date: LocalDate): List<PlannedItem> {
-        val (lunch, dinner) = mains(date.dayOfWeek)
+        val (lunch, dinner) = mains(date.dayOfWeek, h = true)
         return buildList {
             add(PlannedItem(Slot.BREAKFAST, Foods.get("coconut_fresh")))
             add(PlannedItem(Slot.BREAKFAST, Foods.get("bread")))
@@ -412,44 +434,64 @@ object MealPlan {
     }
 
     /**
-     * The plan for one day, slot by slot, matched to the day's aim (see [adjust]). Rolling (13 Dec): once meals are
-     * logged, they're done. The gap is worked out from what you actually logged plus what's still to come, and only
-     * meals you haven't logged yet change (an aim that rises at 1:45 PM adds to the snack, dinner or bowl, never to
-     * the lunch you've already had).
+     * What's still to eat on [date], slot by slot, matched to the day's aim (see [adjust]). Rolling (13 Dec): with
+     * nothing logged it's the whole day's plan; after that it's only what's still to come. The gap is the aim minus
+     * what you logged and what's still to come, and it changes only food you haven't had, item by item (logging the
+     * coconut water leaves the rest of breakfast to trim). Food is added only where a meal is still open ([closed]),
+     * so an aim that rises at 1:45 PM adds to the snack, dinner or bowl, never to the lunch you've had.
      */
-    fun day(date: LocalDate, eaten: List<MealEntry> = emptyList()): List<PlannedItem> {
-        val base = baseDay(date)
-        val aim = ActivityFuel.aim(date) ?: return base
+    fun day(date: LocalDate, eaten: List<MealEntry> = emptyList(), nowMs: Long = System.currentTimeMillis()): List<PlannedItem> {
+        val h = homeOn(date)
+        val base = baseDay(date, h)
         val logged = eaten.filter { it.date == date }
-        if (logged.isEmpty()) return adjust(base, aim - base.filter { !it.optional }.sumOf { it.food.macros.kcal })
-        val have = logged.sumOf { it.macros.kcal } + remaining(base, logged).sumOf { it.food.macros.kcal }
-        return adjust(base, aim - have, logged.map { it.slot }.toSet())
+        val todo = if (logged.isEmpty()) base else remaining(base, logged)
+        val aim = ActivityFuel.aim(date) ?: return todo
+        val have = logged.sumOf { it.macros.kcal } + todo.filter { !it.optional }.sumOf { it.food.macros.kcal }
+        return adjust(todo, aim - have, closed(logged, nowMs), h).sortedBy { it.slot.ordinal }
     }
+
+    private val MEALS = listOf(Slot.BREAKFAST, Slot.POST_WORKOUT, Slot.LUNCH, Slot.SNACK, Slot.DINNER, Slot.YOGHURT)
+
+    /**
+     * Meals that can't take more food: logged, and either a later meal is logged too or it was started over 45 minutes
+     * ago (so the extra rice you log right after the chicken rice stays on the plan). The afternoon snack never closes:
+     * you can have it whenever (13 Dec).
+     */
+    fun closed(logged: List<MealEntry>, nowMs: Long): Set<Slot> = logged.map { it.slot }.toSet()
+        .filter { s ->
+            s in MEALS && s != Slot.SNACK && (
+                logged.any { it.slot in MEALS && it.slot.ordinal > s.ordinal } ||
+                    nowMs - logged.filter { it.slot == s }.minOf { it.timeMs } > 45 * 60_000L)
+        }.toSet()
 
     /**
      * What's still to come of a day's plan, given what's logged: item by item (logging the afternoon bread leaves its
      * honey and Weet-Bix to come). Something logged in a slot that isn't on its plan (another dish, a photo, a custom
      * entry) stands in for that slot's planned food, so it isn't counted twice; in the bowl, another fruit stands in
-     * for the planned fruit only. The plan's extras still count until logged.
+     * for the planned fruit only, and a photo or custom entry for the whole bowl. Extras (another banana, more rotis)
+     * never stand in for anything, and a planned extra is always still to come: the ones you've had are counted as
+     * logged (13 Dec review: a logged banana hid the next one the plan added).
      */
     fun remaining(plan: List<PlannedItem>, entries: List<MealEntry>): List<PlannedItem> {
         if (entries.isEmpty()) return plan.filter { !it.optional }
         val fruits = allFruits.toSet() + setOf("papaya", "pineapple")
         fun covered(p: PlannedItem): Boolean {
+            if (isExtra(p.food.id)) return false
             val inSlot = entries.filter { it.slot == p.slot }
             if (inSlot.any { it.foodId == p.food.id }) return true
-            if (isExtra(p.food.id)) return false
             val plannedIds = plan.filter { it.slot == p.slot }.map { it.food.id }.toSet()
-            val subs = inSlot.filter { it.foodId == null || it.foodId !in plannedIds }
-            return if (p.slot == Slot.YOGHURT) p.food.id in fruits && subs.any { it.foodId in fruits } else subs.isNotEmpty()
+            val subs = inSlot.filter { it.foodId == null || (it.foodId !in plannedIds && !isExtra(it.foodId)) }
+            return if (p.slot == Slot.YOGHURT) subs.any { it.foodId == null } || (p.food.id in fruits && subs.any { it.foodId in fruits })
+                else subs.isNotEmpty()
         }
         return plan.filter { !it.optional && !covered(it) }
     }
 
     /** The lowest and highest day total the plan can reach on [date] (its trims and extras all the way). */
     fun range(date: LocalDate): ClosedFloatingPointRange<Double> {
-        val base = baseDay(date)
-        fun total(gap: Double) = adjust(base, gap).filter { !it.optional }.sumOf { it.food.macros.kcal }
+        val h = homeOn(date)
+        val base = baseDay(date, h)
+        fun total(gap: Double) = adjust(base, gap, emptySet(), h).filter { !it.optional }.sumOf { it.food.macros.kcal }
         return total(-10_000.0)..total(10_000.0)
     }
 
@@ -460,11 +502,12 @@ object MealPlan {
     fun adjusted(date: LocalDate): Int = (plannedTotal(date).kcal - baseTotal(date)).roundToInt()
 
     /** The day's plan before any change for activity. */
-    fun baseTotal(date: LocalDate): Double = baseDay(date).filter { !it.optional }.sumOf { it.food.macros.kcal }
+    fun baseTotal(date: LocalDate): Double = baseDay(date, homeOn(date)).filter { !it.optional }.sumOf { it.food.macros.kcal }
 
     /**
-     * Fills a gap with food you'd eat anyway, carbs only, protein and fat untouched, to within about 15 kcal: weighed
-     * foods change in 5 g steps (10 g of Weet-Bix instead of 30), counted ones (a banana, a roti) come or go whole.
+     * Fills a gap with food you'd eat anyway, carbs only, protein and fat untouched: weighed foods change in 5 g
+     * steps (10 g of Weet-Bix instead of 30), counted ones (a banana, a roti) come or go whole, so it lands within about
+     * 50 kcal; what's left over is picked up the next days.
      * Coconut water always stays.
      *  - Singapore, less: afternoon Weet-Bix, then afternoon honey, the afternoon bread, the Weet-Bix in the 9 PM bowl,
      *    then breakfast honey (up to ~-410). More: chicken rice for mixed rice (~+140), up to 60 g more Weet-Bix in the
@@ -473,18 +516,16 @@ object MealPlan {
      *  - Home, less: breakfast honey, the breakfast bread, sweet potato down to 50 g, makhana, then dinner rice down
      *    to 70 g dry (up to ~-400). More: the bigger rice bowl (+147), up to 3 more rotis, then another banana.
      */
-    private fun adjust(items: List<PlannedItem>, gap: Double, locked: Set<Slot> = emptySet()): List<PlannedItem> {
+    private fun adjust(items: List<PlannedItem>, gap: Double, noAdding: Set<Slot>, home: Boolean): List<PlannedItem> {
         if (kotlin.math.abs(gap) < 15) return items
         var g = gap
+        // [items] is only what's still to come, so anything here can be trimmed; meals in [noAdding] get nothing more
         val out = items.toMutableList()
         fun kcal(id: String) = Foods.get(id).macros.kcal
-        // meals already logged ([locked]) are left as they were; the afternoon snack can still take more (it's eaten
-        // whenever, 13 Dec), but what's in it isn't trimmed once logged
-        val noAdding = locked - Slot.SNACK
-        fun at(slot: Slot, id: String) = if (slot in locked) -1 else out.indexOfFirst { it.slot == slot && it.food.id == id }
+        fun at(slot: Slot, id: String) = out.indexOfFirst { it.slot == slot && it.food.id == id }
         fun amount(f: Food, part: String) = f.amounts.ifEmpty { Foods.withAmounts(f, null).amounts }[part] ?: 0.0
         fun swap(from: String, to: String) {
-            val i = out.indexOfFirst { it.food.id == from && it.slot !in locked }
+            val i = out.indexOfFirst { it.food.id == from && it.slot !in noAdding }
             if (i >= 0) { g -= kcal(to) - kcal(from); out[i] = out[i].copy(food = Foods.get(to)) }
         }
         /** Weighed food: down by what's left of the gap, in 5 g steps, to [floor] (0 takes it off the plan). */
@@ -552,10 +593,10 @@ object MealPlan {
         return out
     }
 
-    private fun baseDay(date: LocalDate): List<PlannedItem> {
+    private fun baseDay(date: LocalDate, home: Boolean): List<PlannedItem> {
         if (home) return homeDay(date)
         val d = date.dayOfWeek
-        val (lunch, dinner) = mains(d)
+        val (lunch, dinner) = mains(d, h = false)
         val fruits = fruit(d)
         return buildList {
             add(PlannedItem(Slot.BREAKFAST, Foods.get("coconut_water")))
@@ -578,7 +619,7 @@ object MealPlan {
         }
     }
 
-    /** Planned totals for a day (first fruit option, every main as planned). */
+    /** The whole day's plan totals, as planned before anything's logged. */
     fun plannedTotal(date: LocalDate): Macros =
         day(date).filter { !it.optional }.fold(Macros.ZERO) { a, p -> a + p.food.macros }
 

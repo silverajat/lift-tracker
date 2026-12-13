@@ -132,10 +132,9 @@ class MealPartsTest {
             val eaten = m.day(d).filter { it.slot in setOf(com.silverajat.lifttracker.meals.Slot.BREAKFAST, com.silverajat.lifttracker.meals.Slot.POST_WORKOUT, com.silverajat.lifttracker.meals.Slot.LUNCH) && !it.optional }.map { log(it.slot, it.food.id) }
             fuel.set(mapOf(d to (base + 300).toInt()))
             val plan = m.day(d, eaten)
-            // lunch stays the mixed rice he had; the 300 goes to dinner, the snack and the bowl
-            assertTrue(plan.any { it.slot == com.silverajat.lifttracker.meals.Slot.LUNCH && it.food.id == "mixed_rice" })
-            assertTrue(plan.none { it.slot == com.silverajat.lifttracker.meals.Slot.LUNCH && it.food.id == "chicken_rice" })
-            val total = eaten.sumOf { it.macros.kcal } + m.remaining(plan, eaten).sumOf { it.food.macros.kcal }
+            // lunch is done (nothing more planned there); the 300 goes to dinner, the snack and the bowl
+            assertTrue(plan.none { it.slot == com.silverajat.lifttracker.meals.Slot.LUNCH })
+            val total = eaten.sumOf { it.macros.kcal } + plan.sumOf { it.food.macros.kcal }
             assertEquals(base + 300, total, 60.0)
             // the afternoon snack already logged too: extras can still go in it (it's eaten whenever)
             val withSnack = eaten + m.day(d).filter { it.slot == com.silverajat.lifttracker.meals.Slot.SNACK }.map { log(it.slot, it.food.id) }
@@ -145,8 +144,135 @@ class MealPartsTest {
             fuel.set(mapOf(d to base.toInt()))
             val bigLunch = eaten + com.silverajat.lifttracker.meals.MealEntry("x", d, com.silverajat.lifttracker.meals.Slot.LUNCH, null, "extra", com.silverajat.lifttracker.meals.Macros(300.0, 8.0, 45.0, 9.0), 0)
             val trimmed = m.day(d, bigLunch)
-            val total2 = bigLunch.sumOf { it.macros.kcal } + m.remaining(trimmed, bigLunch).sumOf { it.food.macros.kcal }
+            val total2 = bigLunch.sumOf { it.macros.kcal } + trimmed.sumOf { it.food.macros.kcal }
             assertEquals(base, total2, 60.0)
         } finally { fuel.set(emptyMap()) }
+    }
+
+    private fun slot(name: String) = com.silverajat.lifttracker.meals.Slot.valueOf(name)
+    private fun ms(d: java.time.LocalDate, min: Int) = d.atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli() + min * 60_000L
+    private fun logged(d: java.time.LocalDate, p: com.silverajat.lifttracker.meals.PlannedItem, min: Int) =
+        com.silverajat.lifttracker.meals.MealEntry("e$min${p.food.id}", d, p.slot, p.food.id, p.food.name, p.food.macros, ms(d, min), amounts = p.food.amounts)
+
+    /** Each meal's usual time (minutes after midnight). */
+    private val usual = mapOf("BREAKFAST" to 420, "POST_WORKOUT" to 510, "LUNCH" to 750, "SNACK" to 960, "DINNER" to 1140,
+        "YOGHURT" to 1260, "SUPPLEMENTS" to 1320, "EXTRA" to 1320)
+
+    /** Log the plan item by item, re-planned after every tap, as he would; returns what was eaten. */
+    private fun followTapByTap(d: java.time.LocalDate, start: List<com.silverajat.lifttracker.meals.MealEntry> = emptyList(), from: Int = 0): List<com.silverajat.lifttracker.meals.MealEntry> {
+        val m = com.silverajat.lifttracker.meals.MealPlan
+        val log = start.toMutableList()
+        var t = from
+        repeat(80) {
+            t += 2
+            val first = m.day(d, log, ms(d, t)).firstOrNull { !it.optional } ?: return log
+            t = maxOf(t, usual.getValue(first.slot.name))
+            val next = m.day(d, log, ms(d, t)).firstOrNull { !it.optional } ?: return log
+            log += logged(d, next, t)
+        }
+        return log
+    }
+
+    @Test fun followingThePlanTapByTapLandsOnTheAim() {
+        // every aim the plan can serve, every day of the week, both plans: tapping in each item as the plan shows it
+        // (it re-plans after every tap) lands within the plan's steps of the aim (13 Dec review: off by up to 369)
+        val m = com.silverajat.lifttracker.meals.MealPlan
+        val fuel = com.silverajat.lifttracker.meals.ActivityFuel
+        val bad = ArrayList<String>()
+        try {
+            for (home in listOf(false, true)) {
+                m.home = home
+                for (k in 0L..6L) {
+                    val d = java.time.LocalDate.of(2026, 12, 14).plusDays(k)
+                    val r = m.range(d)
+                    var aim = r.start + 25
+                    while (aim <= r.endInclusive - 25) {
+                        fuel.set(mapOf(d to aim.toInt()))
+                        val eaten = followTapByTap(d).sumOf { it.macros.kcal }
+                        if (kotlin.math.abs(eaten - aim.toInt()) > 60) bad += "${if (home) "home" else "sg"} $d aim ${aim.toInt()} ate ${eaten.toInt()}"
+                        aim += 37
+                    }
+                }
+            }
+        } finally { m.home = false; fuel.set(emptyMap()) }
+        assertTrue(bad.take(12).joinToString("\n") + "\n(${bad.size} off)", bad.isEmpty())
+    }
+
+    @Test fun trimmedFoodStaysOffOnceAMealIsStarted() {
+        // home, at the trim floor: breakfast honey and bread are off; logging the coconut water mustn't bring them back
+        val m = com.silverajat.lifttracker.meals.MealPlan
+        val fuel = com.silverajat.lifttracker.meals.ActivityFuel
+        val d = java.time.LocalDate.of(2026, 12, 14)
+        m.home = true
+        try {
+            val floor = m.range(d).start.toInt()
+            fuel.set(mapOf(d to floor))
+            val coconut = m.day(d).first { it.food.id == "coconut_fresh" }
+            val log = listOf(logged(d, coconut, 420))
+            val plan = m.day(d, log, ms(d, 421))
+            assertTrue(plan.toString(), plan.none { it.slot == slot("BREAKFAST") && it.food.id in setOf("honey20", "bread") })
+            assertEquals(floor.toDouble(), log.sumOf { it.macros.kcal } + plan.sumOf { it.food.macros.kcal }, 30.0)
+        } finally { m.home = false; fuel.set(emptyMap()) }
+    }
+
+    @Test fun aLoggedExtraDoesntHideTheNextOne() {
+        // Singapore at the most the plan can serve: the afternoon banana logged, the rest of the day still adds up
+        val m = com.silverajat.lifttracker.meals.MealPlan
+        val fuel = com.silverajat.lifttracker.meals.ActivityFuel
+        val d = java.time.LocalDate.of(2026, 12, 14)
+        try {
+            val top = m.range(d).endInclusive.toInt()
+            fuel.set(mapOf(d to top))
+            val upToSnack = followTapByTap(d).filter { it.slot.ordinal <= slot("SNACK").ordinal }
+            val plan = m.day(d, upToSnack, ms(d, 17 * 60))
+            assertEquals(top.toDouble(), upToSnack.sumOf { it.macros.kcal } + plan.sumOf { it.food.macros.kcal }, 60.0)
+        } finally { fuel.set(emptyMap()) }
+    }
+
+    @Test fun moreFoodLaterGoesToMealsStillToCome() {
+        val m = com.silverajat.lifttracker.meals.MealPlan
+        val fuel = com.silverajat.lifttracker.meals.ActivityFuel
+        val d = java.time.LocalDate.of(2026, 12, 14)
+        m.home = true
+        try {
+            val base = m.baseTotal(d)
+            fuel.set(mapOf(d to base.toInt()))
+            // lunch had at 12:30 as planned
+            val morning = followTapByTap(d).filter { it.slot.ordinal <= slot("LUNCH").ordinal }
+            // 1:45 PM: a walk lifts the aim by 300; lunch is done, so no more rotis there
+            fuel.set(mapOf(d to base.toInt() + 300))
+            val after = m.day(d, morning, ms(d, 13 * 60 + 45))
+            assertTrue(after.toString(), after.none { it.slot == slot("LUNCH") })
+            assertEquals(base + 300, morning.sumOf { it.macros.kcal } + after.sumOf { it.food.macros.kcal }, 60.0)
+            // but right after logging the roti and sabzi (12:32), more rotis can still go with it
+            val justLunch = m.day(d, morning, ms(d, 12 * 60 + 32))
+            assertTrue(justLunch.toString(), justLunch.any { it.slot == slot("LUNCH") && it.food.id == "roti_extra" })
+        } finally { m.home = false; fuel.set(emptyMap()) }
+    }
+
+    @Test fun extraLoggedFirstDoesntStandInForTheMain() {
+        val m = com.silverajat.lifttracker.meals.MealPlan
+        val d = java.time.LocalDate.of(2026, 12, 14)
+        val extra = com.silverajat.lifttracker.meals.PlannedItem(slot("DINNER"), Foods.get("rice_extra"))
+        val plan = m.day(d, listOf(logged(d, extra, 1140)), ms(d, 1141))
+        assertTrue(plan.any { it.slot == slot("DINNER") && !m.isExtra(it.food.id) })
+        // a photo of the bowl covers all of it
+        val photo = com.silverajat.lifttracker.meals.MealEntry("p", d, slot("YOGHURT"), null, "photo", com.silverajat.lifttracker.meals.Macros(300.0, 20.0, 40.0, 5.0), ms(d, 1260))
+        assertTrue(m.day(d, listOf(photo), ms(d, 1261)).none { it.slot == slot("YOGHURT") })
+    }
+
+    @Test fun pastDaysKeepThePlanTheyHad() {
+        val m = com.silverajat.lifttracker.meals.MealPlan
+        try {
+            m.home = true
+            m.loadPlaces(null, true)   // home since 13 Dec
+            assertTrue(!m.homeOn(java.time.LocalDate.of(2026, 12, 12)))
+            assertTrue(m.homeOn(java.time.LocalDate.of(2026, 12, 13)))
+            assertTrue(m.day(java.time.LocalDate.of(2026, 12, 12)).none { it.food.id.startsWith("home_") })
+            m.places = m.places + (java.time.LocalDate.of(2027, 1, 10) to false)
+            m.loadPlaces(m.savePlaces(), false)
+            assertTrue(!m.homeOn(java.time.LocalDate.of(2027, 1, 11)))
+            assertTrue(m.homeOn(java.time.LocalDate.of(2027, 1, 9)))
+        } finally { m.home = false; m.places = emptyMap() }
     }
 }
