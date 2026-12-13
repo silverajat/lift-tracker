@@ -292,4 +292,42 @@ class MealPartsTest {
             assertEquals(m.baseTotal(d), 150.0 + plan.sumOf { it.food.macros.kcal }, 60.0)
         } finally { fuel.set(emptyMap()) }
     }
+
+    @Test fun switchingThereAndBackLeavesThePastAlone() {
+        val m = com.silverajat.lifttracker.meals.MealPlan
+        val d = java.time.LocalDate.of(2026, 12, 20)
+        try {
+            m.home = false; m.places = emptyMap()
+            m.switchTo(true, d); m.switchTo(false, d)
+            assertTrue(!m.homeOn(d.minusDays(5)) && !m.homeOn(d))
+            m.switchTo(true, d)
+            assertTrue(!m.homeOn(d.minusDays(1)) && m.homeOn(d) && m.homeOn(d.plusDays(3)))
+        } finally { m.home = false; m.places = emptyMap() }
+    }
+
+    @Test fun aSnackBeforeLunchDoesntCloseLunch() {
+        val m = com.silverajat.lifttracker.meals.MealPlan
+        val fuel = com.silverajat.lifttracker.meals.ActivityFuel
+        val d = java.time.LocalDate.of(2026, 12, 14)
+        m.home = true
+        try {
+            fuel.set(mapOf(d to m.range(d).endInclusive.toInt() - 100))
+            val brownie = com.silverajat.lifttracker.meals.MealEntry("b", d, slot("SNACK"), null, "brownie",
+                com.silverajat.lifttracker.meals.Macros(300.0, 30.0, 30.0, 8.0), ms(d, 11 * 60))
+            val lunch = m.day(d).first { it.slot == slot("LUNCH") && !m.isExtra(it.food.id) }
+            val plan = m.day(d, listOf(brownie, logged(d, lunch, 12 * 60 + 30)), ms(d, 12 * 60 + 32))
+            assertTrue(plan.toString(), plan.any { it.slot == slot("LUNCH") && it.food.id == "roti_extra" })
+        } finally { m.home = false; fuel.set(emptyMap()) }
+    }
+
+    @Test fun aSmallDrinkIsOnTopOfTheMealAndADinnerOutUnderExtrasIsTheDinner() {
+        val m = com.silverajat.lifttracker.meals.MealPlan
+        val d = java.time.LocalDate.of(2026, 12, 14)
+        val kopi = com.silverajat.lifttracker.meals.MealEntry("k", d, slot("LUNCH"), null, "kopi", com.silverajat.lifttracker.meals.Macros(80.0, 2.0, 12.0, 3.0), ms(d, 750))
+        assertTrue(m.day(d, listOf(kopi), ms(d, 751)).any { it.slot == slot("LUNCH") })
+        val out = com.silverajat.lifttracker.meals.MealEntry("o", d, slot("EXTRA"), null, "dinner out", com.silverajat.lifttracker.meals.Macros(1000.0, 40.0, 100.0, 40.0), ms(d, 19 * 60))
+        val plan = m.day(d, listOf(out), ms(d, 19 * 60 + 5))
+        assertTrue(plan.none { it.slot == slot("DINNER") })
+        assertTrue(plan.any { it.slot == slot("LUNCH") })
+    }
 }

@@ -190,9 +190,11 @@ fun MealsScreen(hub: HubViewModel, startOnLog: Boolean = false) {
             // with a plan aim the targets are the day as planned: what you've had plus the rest of the plan (its trims and
             // extras change carbs only; protein stays your target, so a low-protein meal out still shows)
             val eaten = MealStore.totals(entries)
-            // fat's ceiling is the day's plan as planned (it only moves carbs), not what you've eaten, so fat over shows
-            val tgPlan = if (fuelAim == null) tg else tg.copy(fat = maxOf(tg.fat, kotlin.math.ceil(MealPlan.plannedTotal(date).fat).toInt()),
-                carbs = (eaten + rest).carbs.roundToInt().coerceAtLeast(0))
+            // the day's plan as planned (not what you've eaten, or the bars could never be off): carbs as the plan has them;
+            // fat's ceiling the plan's fat or 30% of calories (20% is the floor of the 20-35% guideline, not a ceiling)
+            val tgPlan = if (fuelAim == null) tg else MealPlan.plannedTotal(date).let { pm ->
+                tg.copy(fat = maxOf(kotlin.math.ceil(pm.fat).toInt(), (0.30 * tg.kcal / 9).roundToInt()), carbs = pm.carbs.roundToInt())
+            }
             MacroCard(eaten, tgPlan, date == today, rest.takeIf { fuelAim != null })
         }
 
@@ -200,7 +202,8 @@ fun MealsScreen(hub: HubViewModel, startOnLog: Boolean = false) {
         item {
             val aim = remember(date, planHome, fuel) { com.silverajat.lifttracker.meals.ActivityFuel.aim(date) ?: MealPlan.baseTotal(date).roundToInt() }
             val before = analysis?.energy?.days?.firstOrNull { it.date == date.minusDays(1) }
-            PlanTable(plan, entries, aim, if (before?.logged == true) before.net else null)
+            // a past day: only what was eaten (food still "to come" on a day that's over never was)
+            PlanTable(if (date < today) emptyList() else plan, entries, aim, if (before?.logged == true) before.net else null)
         }
 
         // ---- slots ----

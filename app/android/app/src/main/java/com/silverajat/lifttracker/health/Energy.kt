@@ -79,7 +79,7 @@ object Energy {
             soFar = (eaten - burnedSoFar).roundToInt(),
             endOfDay = (eaten + rest.sumOf { it.food.macros.kcal } - e.burnedToday(min)).roundToInt(),
             restOfPlan = rest.isNotEmpty(),
-            mainsToCome = rest.map { it.slot }.filter { it in mains }.distinct(),
+            mainsToCome = rest.filter { !com.silverajat.lifttracker.meals.MealPlan.isExtra(it.food.id) }.map { it.slot }.filter { it in mains }.distinct(),
         )
     }
 

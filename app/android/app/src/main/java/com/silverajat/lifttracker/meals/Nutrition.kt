@@ -399,6 +399,16 @@ object MealPlan {
             e.split('=').takeIf { it.size == 2 }?.let { (d, v) -> runCatching { LocalDate.parse(d) to (v == "1") }.getOrNull() }
         }?.toMap()?.takeIf { it.isNotEmpty() } ?: if (homeNow) mapOf(LocalDate.of(2026, 12, 13) to true) else emptyMap()
     }
+    /**
+     * Settings > Where I am: [on] from [today]; days before keep the plan they had (13 Dec review: with nothing recorded
+     * yet, a switch there and back on one day turned every earlier day into the other plan).
+     */
+    fun switchTo(on: Boolean, today: LocalDate) {
+        if (places.isEmpty()) places = mapOf(LocalDate.of(2000, 1, 1) to homeOn(today.minusDays(1)))
+        val before = homeOn(today.minusDays(1))
+        places = if (on == before) places - today else places + (today to on)
+        home = on
+    }
     fun savePlaces(): String = places.entries.sortedBy { it.key }.joinToString(",") { "${it.key}=${if (it.value) 1 else 0}" }
 
     /** Local fruit for the yoghurt bowl at home. */
@@ -453,14 +463,14 @@ object MealPlan {
     private val MEALS = listOf(Slot.BREAKFAST, Slot.POST_WORKOUT, Slot.LUNCH, Slot.SNACK, Slot.DINNER, Slot.YOGHURT)
 
     /**
-     * Meals that can't take more food: logged, and either a later meal is logged too or it was started over 45 minutes
-     * ago (so the extra rice you log right after the chicken rice stays on the plan). The afternoon snack never closes:
+     * Meals that can't take more food: logged, and either a later meal is logged too (not the snack: anything gets
+     * logged there, any time) or it was started over 45 minutes ago (so the extra rice you log right after the chicken rice stays on the plan). The afternoon snack never closes:
      * you can have it whenever (13 Dec).
      */
     fun closed(logged: List<MealEntry>, nowMs: Long): Set<Slot> = logged.map { it.slot }.toSet()
         .filter { s ->
             s in MEALS && s != Slot.SNACK && (
-                logged.any { it.slot in MEALS && it.slot.ordinal > s.ordinal } ||
+                logged.any { it.slot in MEALS && it.slot != Slot.SNACK && it.slot.ordinal > s.ordinal } ||
                     nowMs - logged.filter { it.slot == s }.minOf { it.timeMs } > 45 * 60_000L)
         }.toSet()
 
@@ -474,10 +484,16 @@ object MealPlan {
      */
     fun remaining(plan: List<PlannedItem>, entries: List<MealEntry>): List<PlannedItem> {
         if (entries.isEmpty()) return plan.filter { !it.optional }
-        val fruits = allFruits.toSet() + setOf("papaya", "pineapple")
+        val fruits = allFruits.toSet() + setOf("papaya", "pineapple", "banana")
+        // a meal out logged under Extras (no food id, 400+ kcal) stands in for lunch (before 4 PM) or dinner, when that
+        // meal has nothing logged itself (13 Dec review: a 1,000 kcal dinner out left the planned dinner on top)
+        val zone = java.time.ZoneId.systemDefault()
+        val out = entries.filter { it.slot == Slot.EXTRA && it.foodId == null && it.macros.kcal >= 400 }
+            .map { if (java.time.Instant.ofEpochMilli(it.timeMs).atZone(zone).hour < 16) Slot.LUNCH else Slot.DINNER }.toSet()
         fun covered(p: PlannedItem): Boolean {
             if (isExtra(p.food.id)) return false
             val inSlot = entries.filter { it.slot == p.slot }
+            if (inSlot.isEmpty() && p.slot in out) return true
             if (inSlot.any { it.foodId == p.food.id }) return true
             val plannedIds = plan.filter { it.slot == p.slot }.map { it.food.id }.toSet()
             // the afternoon snack is where anything else gets logged (a protein brownie, a drink): that's food on top,
@@ -485,8 +501,12 @@ object MealPlan {
             // first trims anyway) (13 Dec: a brownie at 12:16 marked the whole snack as eaten)
             if (p.slot == Slot.SNACK) return false
             val subs = inSlot.filter { it.foodId == null || (it.foodId !in plannedIds && !isExtra(it.foodId)) }
-            return if (p.slot == Slot.YOGHURT) subs.any { it.foodId == null } || (p.food.id in fruits && subs.any { it.foodId in fruits })
-                else subs.isNotEmpty()
+            // something else stands in for the meal only if it's a meal's worth (half of what was planned there): an
+            // 80 kcal kopi logged at lunch is on top of the salad, not instead of it
+            val planned = plan.filter { it.slot == p.slot && !it.optional && !isExtra(it.food.id) }.sumOf { it.food.macros.kcal }
+            val meal = subs.filter { it.foodId !in fruits }.sumOf { it.macros.kcal } >= 0.5 * planned
+            return if (p.slot == Slot.YOGHURT) (meal && subs.any { it.foodId == null }) || (p.food.id in fruits && subs.any { it.foodId in fruits })
+                else meal
         }
         return plan.filter { !it.optional && !covered(it) }
     }

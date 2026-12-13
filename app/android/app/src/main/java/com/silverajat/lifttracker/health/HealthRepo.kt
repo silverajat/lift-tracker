@@ -191,12 +191,8 @@ class HealthRepo(private val context: Context) {
                 // day (or a resting HR the Fitbit revises as the day goes on) would move the score after waking
                 hrvMs = night(hrv[d], sleep[d]), spo2 = spo2[d], respRate = night(resp[d], sleep[d]), sleep = sleep[d],
                 nightHr = sleep[d]?.let { lowestInSleep(hr[d].orEmpty() + hr[d.minusDays(1)].orEmpty(), it) },
-                // today's calories cover up to the watch's last sync, not up to now: its last heart-rate reading is the
-                // best sign of when that was (13 Dec review: a sync an hour behind left that hour out of the projection);
-                // at most an hour back, since with the watch off (charging) the Fitbit fills in resting burn itself
-                readMin = if (d == today) java.time.LocalTime.now(zone).let { it.hour * 60 + it.minute }.let { now ->
-                    hr[d]?.maxOfOrNull { it.time }?.atZone(zone)?.toLocalTime()?.let { (it.hour * 60 + it.minute).coerceIn(now - 60, now) } ?: now
-                } else null,
+                // read up to now: Health Connect fills the time since the watch's last sync with resting burn itself
+                readMin = if (d == today) java.time.LocalTime.now(zone).let { it.hour * 60 + it.minute } else null,
                 workouts = workouts[d] ?: emptyList(),
                 load = hr[d]?.let { Scores.load(it, rhr[d], hrMax) },
                 skinTempC = skin[d], vo2max = vo2[d],

@@ -61,9 +61,7 @@ class HubViewModel(app: Application) : AndroidViewModel(app) {
     val planHome: StateFlow<Boolean> = _planHome
     fun setPlanHome(on: Boolean) {
         val mp = com.silverajat.lifttracker.meals.MealPlan
-        mp.home = on
-        // from today on; days before keep the plan they had
-        mp.places = mp.places + (LocalDate.now(zone) to on)
+        mp.switchTo(on, LocalDate.now(zone))
         com.silverajat.lifttracker.data.Place.gym = if (on) "home" else "sg"
         prefs.edit().putBoolean("plan_home", on).putString("plan_places", mp.savePlaces()).apply()
         _planHome.value = on
@@ -428,9 +426,14 @@ class HubViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Log a food at a time (default: now, or noon on another day). */
+    /** Dinner, the bowl or supplements logged on "today" before 4 AM belong to the day before (13 Dec review). */
+    private fun dayFor(slot: Slot, d: LocalDate): LocalDate =
+        if (d == LocalDate.now(zone) && java.time.LocalTime.now(zone).hour < 4 && slot in setOf(Slot.DINNER, Slot.YOGHURT, Slot.SUPPLEMENTS))
+            d.minusDays(1) else d
+
     fun log(slot: Slot, food: Food, timeMs: Long? = null) {
-        val d = _date.value
-        val t = timeMs ?: if (d == LocalDate.now(zone)) System.currentTimeMillis()
+        val d = if (timeMs == null) dayFor(slot, _date.value) else _date.value
+        val t = timeMs ?: if (_date.value == LocalDate.now(zone)) System.currentTimeMillis()
             else d.atTime(12, 0).atZone(zone).toInstant().toEpochMilli()
         meals.add(MealEntry(MealStore.newId(), d, slot, food.id, food.name, food.macros, t, amounts = food.amounts))
         reloadMeals()
@@ -520,8 +523,8 @@ class HubViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun logCustom(slot: Slot, name: String, macros: Macros) {
-        val d = _date.value
-        val t = if (d == LocalDate.now(zone)) System.currentTimeMillis() else d.atTime(12, 0).atZone(zone).toInstant().toEpochMilli()
+        val d = dayFor(slot, _date.value)
+        val t = if (_date.value == LocalDate.now(zone)) System.currentTimeMillis() else d.atTime(12, 0).atZone(zone).toInstant().toEpochMilli()
         meals.add(MealEntry(MealStore.newId(), d, slot, null, name, macros, t))
         reloadMeals()
     }
