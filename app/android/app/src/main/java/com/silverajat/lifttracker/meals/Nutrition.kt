@@ -598,12 +598,14 @@ object MealPlan {
             more("roti_extra", "roti", 3.0, Slot.LUNCH, "home_dal_bowl", step = 1.0)
             one("banana_extra", Slot.SNACK)
             // less, in a sensible order (12 Dec): breakfast honey and bread first, then sweet potato (down to 50 g),
-            // makhana, and only then the rice (never under 70 g dry)
+            // makhana, then the rice (never under 70 g dry), and last the bowl's oats (13 Dec: the 9 PM bowl had no trim at
+            // home, so a big afternoon couldn't come off until the next days)
             less(Slot.BREAKFAST, "honey20", "g")
             drop(Slot.BREAKFAST, "bread")
             less(Slot.DINNER, "home_bowl", "ubi", floor = 50.0)
             less(Slot.SNACK, "makhana", "g")
             less(Slot.DINNER, "home_bowl", "rice", floor = 70.0)
+            less(Slot.YOGHURT, "oats", "g")
         } else {
             if (g >= 0.75 * (kcal("chicken_rice") - kcal("mixed_rice"))) swap("mixed_rice", "chicken_rice")
             more("weetbix_extra", "g", 60.0, Slot.YOGHURT, "weetbix_bowl")
