@@ -28,7 +28,6 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
@@ -107,21 +106,23 @@ fun PhotoSourceDialog(onDismiss: () -> Unit, onCamera: () -> Unit, onGallery: ()
 fun PhotoMealDialog(hub: HubViewModel, slot: Slot, jpeg: ByteArray, onDone: () -> Unit) {
     var est by remember { mutableStateOf<PhotoMeal.Estimate?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
-    var busy by remember { mutableStateOf(true) }
+    var busy by remember { mutableStateOf(false) }
+    var started by remember { mutableStateOf(false) }
+    var desc by remember { mutableStateOf("") }
+    var sent by remember { mutableStateOf("") }
     val grams = remember { mutableStateListOf<String>() }
     val gone = remember { mutableStateListOf<Int>() }
     val answers = remember { mutableStateMapOf<String, String>() }
 
     fun run(ans: List<String>) {
-        busy = true; error = null
-        hub.estimatePhoto(jpeg, ans) { e, err ->
+        busy = true; error = null; started = true; sent = desc
+        hub.estimatePhoto(jpeg, ans, desc) { e, err ->
             busy = false
             est = e; error = err
             grams.clear(); gone.clear()
             e?.items?.forEach { grams += it.grams.roundToInt().toString() }
         }
     }
-    LaunchedEffect(Unit) { run(emptyList()) }
 
     val e = est
     val g = e?.items?.indices?.map { i -> if (i in gone) null else grams.getOrNull(i)?.replace(',', '.')?.toDoubleOrNull() }
@@ -130,10 +131,16 @@ fun PhotoMealDialog(hub: HubViewModel, slot: Slot, jpeg: ByteArray, onDone: () -
     AlertDialog(
         onDismissRequest = { if (!busy) onDone() },
         containerColor = C.Surface,
-        title = { Text(if (busy) "Looking at the plate…" else e?.name ?: "Couldn't estimate it") },
+        title = { Text(if (busy) "Looking at the plate…" else if (!started) "What's on the plate?" else e?.name ?: "Couldn't estimate it") },
         text = {
             Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (busy) { Text("Three estimates, keeping the middle one.", color = C.Muted); return@Column }
+                // your own words, optional: what it is, how much, anything the photo can't show
+                OutlinedTextField(desc, { desc = it }, placeholder = { Text("Describe it (optional): e.g. chicken rice, no skin, half the rice", color = C.Muted) },
+                    colors = fc(), modifier = Modifier.fillMaxWidth(), maxLines = 4)
+                if (started && desc.trim() != sent.trim()) Text("Update with this", color = C.Accent, style = MaterialTheme.typography.titleSmall,
+                    modifier = Modifier.clickable { run(emptyList()) }.padding(vertical = 4.dp))
+                if (!started) return@Column
                 if (e == null) { Text(error ?: "", color = C.Muted); return@Column }
 
                 // your usual, side by side
@@ -158,7 +165,7 @@ fun PhotoMealDialog(hub: HubViewModel, slot: Slot, jpeg: ByteArray, onDone: () -
                             }
                         }
                     }
-                    if (answers.size == e.questions.size) Text("Update with these", color = C.Accent, style = MaterialTheme.typography.titleSmall,
+                    if (answers.size == e.questions.size) Text("Update with these answers", color = C.Accent, style = MaterialTheme.typography.titleSmall,
                         modifier = Modifier.clickable { run(e.questions.map { "${it.q} ${answers[it.q]}" }) }.padding(vertical = 4.dp))
                 }
 
@@ -182,7 +189,8 @@ fun PhotoMealDialog(hub: HubViewModel, slot: Slot, jpeg: ByteArray, onDone: () -
             }
         },
         confirmButton = {
-            if (e != null && !busy) TextButton(onClick = { hub.logPhoto(slot, e, g ?: emptyList(), jpeg); onDone() }) {
+            if (!started) TextButton(onClick = { run(emptyList()) }) { Text("Estimate", color = C.Accent, fontWeight = FontWeight.Bold) }
+            else if (e != null && !busy) TextButton(onClick = { hub.logPhoto(slot, e, g ?: emptyList(), jpeg); onDone() }) {
                 Text("Add", color = C.Accent, fontWeight = FontWeight.Bold)
             } else if (!busy) TextButton(onClick = { run(emptyList()) }) { Text("Try again", color = C.Accent) }
         },

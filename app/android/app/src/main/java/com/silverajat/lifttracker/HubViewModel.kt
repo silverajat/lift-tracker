@@ -457,13 +457,16 @@ class HubViewModel(app: Application) : AndroidViewModel(app) {
      * A meal from a photo: 3 runs at once, the middle one kept (see PhotoMeal). [answers] are your replies to its
      * questions, for a second go. Calls back with the estimate, or an error message.
      */
-    fun estimatePhoto(jpeg: ByteArray, answers: List<String>, onDone: (com.silverajat.lifttracker.meals.PhotoMeal.Estimate?, String?) -> Unit) {
+    fun estimatePhoto(jpeg: ByteArray, answers: List<String>, description: String = "", onDone: (com.silverajat.lifttracker.meals.PhotoMeal.Estimate?, String?) -> Unit) {
         val key = _apiKey.value
         if (key.isBlank()) { onDone(null, "Add your OpenAI key in the chat settings first."); return }
         viewModelScope.launch {
             val instr = com.silverajat.lifttracker.meals.PhotoMeal.instructions(photoFixes.all())
             val examples = withContext(Dispatchers.IO) { photoRefs + photoLog.newest(4).map { it.jpeg to it.text } }
-            val ask = if (answers.isEmpty()) "Now the meal to estimate. What's on this plate?" else "What's on this plate? Answers to your questions: " + answers.joinToString("; ") +
+            val said = description.trim().takeIf { it.isNotEmpty() }?.let {
+                " He describes it as: \"$it\". Trust what he says over the photo where they differ (what it is, how much, how it was cooked, what's hidden or left out)."
+            } ?: ""
+            val ask = if (answers.isEmpty()) "Now the meal to estimate. What's on this plate?$said" else "What's on this plate?$said Answers to your questions: " + answers.joinToString("; ") +
                 ". Don't ask anything else."
             var error: String? = null
             val runs = withContext(Dispatchers.IO) {
