@@ -490,27 +490,37 @@ object MealPlan {
         val zone = java.time.ZoneId.systemDefault()
         val out = entries.filter { it.slot == Slot.EXTRA && it.foodId == null && it.macros.kcal >= 400 }
             .map { if (java.time.Instant.ofEpochMilli(it.timeMs).atZone(zone).hour < 16) Slot.LUNCH else Slot.DINNER }.toSet()
-        fun covered(p: PlannedItem): Boolean {
-            if (isExtra(p.food.id)) return false
-            val inSlot = entries.filter { it.slot == p.slot }
-            if (inSlot.isEmpty() && p.slot in out) return true
-            if (inSlot.any { it.foodId == p.food.id }) return true
-            val plannedIds = plan.filter { it.slot == p.slot }.map { it.food.id }.toSet()
+        val covered = HashSet<Int>()   // indices into plan
+        for (slot in plan.map { it.slot }.distinct()) {
+            val idx = plan.indices.filter { plan[it].slot == slot && !plan[it].optional && !isExtra(plan[it].food.id) }
+            val inSlot = entries.filter { it.slot == slot }
+            if (inSlot.isEmpty()) { if (slot in out) covered += idx; continue }
+            covered += idx.filter { i -> inSlot.any { it.foodId == plan[i].food.id } }
             // the afternoon snack is where anything else gets logged (a protein brownie, a drink): that's food on top,
-            // not instead, so the planned snack stays and the day's gap trims it (its Weet-Bix, honey and bread are the
-            // first trims anyway) (13 Dec: a brownie at 12:16 marked the whole snack as eaten)
-            if (p.slot == Slot.SNACK) return false
+            // not instead, so the planned snack stays and the day's gap trims it (13 Dec: a brownie at 12:16 marked the
+            // whole snack as eaten)
+            if (slot == Slot.SNACK) continue
+            val plannedIds = plan.filter { it.slot == slot }.map { it.food.id }.toSet()
             val subs = inSlot.filter { it.foodId == null || (it.foodId !in plannedIds && !isExtra(it.foodId)) }
-            // something else stands in for the meal only if it's a meal's worth (half of what was planned there): an
-            // 80 kcal kopi logged at lunch is on top of the salad, not instead of it
-            // (against what's still uncovered there: SG coconut water logged before switching home covers the home one)
-            val planned = plan.filter { it.slot == p.slot && !it.optional && !isExtra(it.food.id) && inSlot.none { e -> e.foodId == it.food.id } }
-                .sumOf { it.food.macros.kcal }
-            val meal = subs.filter { it.foodId !in fruits }.sumOf { it.macros.kcal } >= 0.5 * planned
-            return if (p.slot == Slot.YOGHURT) (meal && subs.any { it.foodId == null }) || (p.food.id in fruits && subs.any { it.foodId in fruits })
-                else meal
+            // in the bowl, another fruit stands in for the planned fruit only
+            if (subs.any { it.foodId in fruits }) covered += idx.filter { plan[it].food.id in fruits }
+            // anything else stands in for planned food up to its calories, biggest first, each item when at least half
+            // of it is matched: a photo of the whole meal covers the meal, an 80 kcal kopi doesn't cover a 600 kcal
+            // salad, and bread and honey from another packet cover the bread and honey but not the coconut water (14 Dec)
+            // first by name ("Bread" from another packet for the planned bread), then by calories
+            val rest = subs.filter { it.foodId !in fruits }.filter { e ->
+                val w = e.name.substringBefore(",").trim().split(' ').first().lowercase()
+                val i = if (w.length < 4) null else idx.firstOrNull { it !in covered && plan[it].food.name.lowercase().contains(w) }
+                if (i != null) covered += i
+                i == null
+            }
+            var left = rest.sumOf { it.macros.kcal }
+            idx.filter { it !in covered }.sortedByDescending { plan[it].food.macros.kcal }.forEach { i ->
+                val k = plan[i].food.macros.kcal
+                if (left > 0 && left >= 0.5 * k) { covered += i; left -= k }
+            }
         }
-        return plan.filter { !it.optional && !covered(it) }
+        return plan.indices.filter { !plan[it].optional && it !in covered }.map { plan[it] }
     }
 
     /** The lowest and highest day total the plan can reach on [date] (its trims and extras all the way). */
@@ -597,15 +607,14 @@ object MealPlan {
             if (g >= 0.75 * (kcal("home_bowl_sport") - kcal("home_bowl"))) swap("home_bowl", "home_bowl_sport")
             more("roti_extra", "roti", 3.0, Slot.LUNCH, "home_dal_bowl", step = 1.0)
             one("banana_extra", Slot.SNACK)
-            // less, in a sensible order (12 Dec): breakfast honey and bread first, then sweet potato (down to 50 g),
-            // makhana, then the rice (never under 70 g dry), and last the bowl's oats (13 Dec: the 9 PM bowl had no trim at
-            // home, so a big afternoon couldn't come off until the next days)
+            // less (14 Dec): the carbs before training go last. Makhana, the bowl's oats, sweet potato (down to 50 g),
+            // dinner rice (never under 70 g dry), and only then breakfast honey and bread
+            less(Slot.SNACK, "makhana", "g")
+            less(Slot.YOGHURT, "oats", "g")
+            less(Slot.DINNER, "home_bowl", "ubi", floor = 50.0)
+            less(Slot.DINNER, "home_bowl", "rice", floor = 70.0)
             less(Slot.BREAKFAST, "honey20", "g")
             drop(Slot.BREAKFAST, "bread")
-            less(Slot.DINNER, "home_bowl", "ubi", floor = 50.0)
-            less(Slot.SNACK, "makhana", "g")
-            less(Slot.DINNER, "home_bowl", "rice", floor = 70.0)
-            less(Slot.YOGHURT, "oats", "g")
         } else {
             if (g >= 0.75 * (kcal("chicken_rice") - kcal("mixed_rice"))) swap("mixed_rice", "chicken_rice")
             more("weetbix_extra", "g", 60.0, Slot.YOGHURT, "weetbix_bowl")

@@ -87,12 +87,15 @@ class MealPartsTest {
         m.home = true
         try {
             val base = m.plannedTotal(d).kcal
-            fuel.set(mapOf(d to (base - 250).toInt()))   // honey (-66), bread (-85), sweet potato 150 -> 50 g (-86), a little makhana
+            fuel.set(mapOf(d to (base - 250).toInt()))   // makhana (-104), oats (-114), sweet potato 150 -> 115 g (-30)
             val day = m.day(d)
             val bowl = day.single { it.food.id == "home_bowl" }.food
             assertEquals(85.0, bowl.amounts.getValue("rice"), 0.01)
-            assertEquals(50.0, bowl.amounts.getValue("ubi"), 0.01)
-            assertTrue(day.none { it.slot == com.silverajat.lifttracker.meals.Slot.BREAKFAST && it.food.id in setOf("honey20", "bread") })
+            assertEquals(115.0, bowl.amounts.getValue("ubi"), 0.01)
+            assertTrue(day.none { it.food.id == "makhana" || it.food.id == "oats" })
+            // the carbs before training stay
+            assertTrue(day.any { it.slot == com.silverajat.lifttracker.meals.Slot.BREAKFAST && it.food.id == "honey20" })
+            assertTrue(day.any { it.slot == com.silverajat.lifttracker.meals.Slot.BREAKFAST && it.food.id == "bread" })
             assertEquals(-250.0, m.plannedTotal(d).kcal - base, 20.0)
             fuel.set(mapOf(d to (base - 600).toInt()))   // as far as it goes: rice stops at 70 g
             assertEquals(70.0, m.day(d).single { it.food.id == "home_bowl" }.food.amounts.getValue("rice"), 0.01)
@@ -340,6 +343,20 @@ class MealPartsTest {
             val sg = m.day(d).filter { it.slot == slot("BREAKFAST") }.mapIndexed { i, p -> logged(d, p, 420 + i) }
             m.home = true
             assertTrue(m.day(d, sg, ms(d, 16 * 60)).none { it.slot == slot("BREAKFAST") })
+        } finally { m.home = false }
+    }
+
+    @Test fun otherBreadAndHoneyDontCoverTheCoconutWater() {
+        val m = com.silverajat.lifttracker.meals.MealPlan
+        val d = java.time.LocalDate.of(2026, 12, 14)
+        m.home = true
+        try {
+            fun custom(n: String, k: Double) = com.silverajat.lifttracker.meals.MealEntry(n, d, slot("BREAKFAST"), null, n,
+                com.silverajat.lifttracker.meals.Macros(k, 2.0, k / 4, 1.0), ms(d, 400))
+            val byId = m.day(d).filter { it.slot == slot("BREAKFAST") && it.food.id in setOf("banana", "caffeine") }.map { logged(d, it, 400) }
+            val plan = m.day(d, byId + listOf(custom("Bread", 100.0), custom("Honey", 30.0)), ms(d, 401))
+            val breakfast = plan.filter { it.slot == slot("BREAKFAST") }.map { it.food.id }
+            assertTrue(breakfast.toString(), "coconut_fresh" in breakfast && "bread" !in breakfast)
         } finally { m.home = false }
     }
 }
