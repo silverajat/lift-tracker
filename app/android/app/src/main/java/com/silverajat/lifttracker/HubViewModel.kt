@@ -464,7 +464,9 @@ class HubViewModel(app: Application) : AndroidViewModel(app) {
             val instr = com.silverajat.lifttracker.meals.PhotoMeal.instructions(photoFixes.all())
             val examples = withContext(Dispatchers.IO) { photoRefs + photoLog.newest(4).map { it.jpeg to it.text } }
             val said = description.trim().takeIf { it.isNotEmpty() }?.let {
-                " He describes it as: \"$it\". Trust what he says over the photo where they differ (what it is, how much, how it was cooked, what's hidden or left out)."
+                " His description and context: \"$it\". Use it: where it's from sets the usual recipe and portion (an airline meal, " +
+                    "home cooking, a restaurant, a hawker stall), and trust what he says over the photo where they differ " +
+                    "(what it is, how much, how it was cooked, what's hidden or left out)."
             } ?: ""
             val ask = if (answers.isEmpty()) "Now the meal to estimate. What's on this plate?$said" else "What's on this plate?$said Answers to your questions: " + answers.joinToString("; ") +
                 ". Don't ask anything else."

@@ -194,7 +194,7 @@ asks you to approve again about once a week. It adds:
 
 ## Meals from a photo
 
-"+ 📷 photo" on any meal: GPT (your key and model) lists each part of the plate with its grams, protein, carbs, fat and fibre. You can describe it first (optional: what it is, how much, how it was cooked, anything the photo can't show); GPT is told to trust your words over the photo where they differ. Change the description after an estimate and "Update with this" runs it again.
+"+ 📷 photo" on any meal: GPT (your key and model) lists each part of the plate with its grams, protein, carbs, fat and fibre. You can describe it first (optional: what it is, where it's from, such as a Singapore Airlines meal or home cooking, how much, how it was cooked, anything the photo can't show). GPT uses where it's from for the usual recipe and portion, and trusts your words over the photo where they differ. Change the description after an estimate and "Update with this" runs it again.
 Calories are worked out from those (4/4/9 + 2 per g fibre), so they add up. Before your photo it's shown worked examples:
 photos of your regular meals with their agreed breakdowns (mixed rice, chicken rice, the salad bowl), plus the last 4 meals you
 logged from a photo with the grams you confirmed. It's told your past portion corrections too. It runs 3 times at once and keeps

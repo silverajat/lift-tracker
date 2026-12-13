@@ -136,7 +136,7 @@ fun PhotoMealDialog(hub: HubViewModel, slot: Slot, jpeg: ByteArray, onDone: () -
             Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (busy) { Text("Three estimates, keeping the middle one.", color = C.Muted); return@Column }
                 // your own words, optional: what it is, how much, anything the photo can't show
-                OutlinedTextField(desc, { desc = it }, placeholder = { Text("Describe it (optional): e.g. chicken rice, no skin, half the rice", color = C.Muted) },
+                OutlinedTextField(desc, { desc = it }, placeholder = { Text("Describe it or where it's from (optional): Singapore Airlines meal, home cooked, half the rice…", color = C.Muted) },
                     colors = fc(), modifier = Modifier.fillMaxWidth(), maxLines = 4)
                 if (started && desc.trim() != sent.trim()) Text("Update with this", color = C.Accent, style = MaterialTheme.typography.titleSmall,
                     modifier = Modifier.clickable { run(emptyList()) }.padding(vertical = 4.dp))
