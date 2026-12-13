@@ -275,4 +275,21 @@ class MealPartsTest {
             assertTrue(m.homeOn(java.time.LocalDate.of(2027, 1, 9)))
         } finally { m.home = false; m.places = emptyMap() }
     }
+
+    @Test fun somethingElseInTheSnackIsOnTopNotInstead() {
+        // a protein brownie and protein milk logged in the afternoon snack: the planned snack is still to come, trimmed
+        val m = com.silverajat.lifttracker.meals.MealPlan
+        val fuel = com.silverajat.lifttracker.meals.ActivityFuel
+        val d = java.time.LocalDate.of(2026, 12, 13)
+        try {
+            fuel.set(mapOf(d to m.baseTotal(d).toInt()))
+            val brownie = com.silverajat.lifttracker.meals.MealEntry("b", d, slot("SNACK"), null, "protein brownie",
+                com.silverajat.lifttracker.meals.Macros(150.0, 12.0, 15.0, 5.0), ms(d, 736))
+            val plan = m.day(d, listOf(brownie), ms(d, 740))
+            val snack = plan.filter { it.slot == slot("SNACK") }
+            assertTrue(plan.toString(), snack.any { it.food.id == "bread" })
+            assertTrue(snack.none { it.food.id == "weetbix" })   // the first trim: 106 off for the brownie's 150
+            assertEquals(m.baseTotal(d), 150.0 + plan.sumOf { it.food.macros.kcal }, 60.0)
+        } finally { fuel.set(emptyMap()) }
+    }
 }

@@ -467,7 +467,7 @@ object MealPlan {
     /**
      * What's still to come of a day's plan, given what's logged: item by item (logging the afternoon bread leaves its
      * honey and Weet-Bix to come). Something logged in a slot that isn't on its plan (another dish, a photo, a custom
-     * entry) stands in for that slot's planned food, so it isn't counted twice; in the bowl, another fruit stands in
+     * entry) stands in for that slot's planned food, so it isn't counted twice, except in the afternoon snack; in the bowl, another fruit stands in
      * for the planned fruit only, and a photo or custom entry for the whole bowl. Extras (another banana, more rotis)
      * never stand in for anything, and a planned extra is always still to come: the ones you've had are counted as
      * logged (13 Dec review: a logged banana hid the next one the plan added).
@@ -480,6 +480,10 @@ object MealPlan {
             val inSlot = entries.filter { it.slot == p.slot }
             if (inSlot.any { it.foodId == p.food.id }) return true
             val plannedIds = plan.filter { it.slot == p.slot }.map { it.food.id }.toSet()
+            // the afternoon snack is where anything else gets logged (a protein brownie, a drink): that's food on top,
+            // not instead, so the planned snack stays and the day's gap trims it (its Weet-Bix, honey and bread are the
+            // first trims anyway) (13 Dec: a brownie at 12:16 marked the whole snack as eaten)
+            if (p.slot == Slot.SNACK) return false
             val subs = inSlot.filter { it.foodId == null || (it.foodId !in plannedIds && !isExtra(it.foodId)) }
             return if (p.slot == Slot.YOGHURT) subs.any { it.foodId == null } || (p.food.id in fruits && subs.any { it.foodId in fruits })
                 else subs.isNotEmpty()
