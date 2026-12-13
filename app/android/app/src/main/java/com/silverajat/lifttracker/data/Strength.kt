@@ -23,7 +23,7 @@ object Strength {
     enum class Kind(val prior: Double) { UPPER_COMPOUND(34.0), LOWER_COMPOUND(50.0), ISOLATION(38.0) }
 
     fun kind(exerciseId: Int) = when (exerciseId) {
-        1, 2, 3, 4, 8 -> Kind.UPPER_COMPOUND          // incline bench, rows, overhead press, pulldown
+        1, 2, 3, 4, 8, 14 -> Kind.UPPER_COMPOUND      // incline bench, rows, overhead press, pulldown, chest press
         21, 22 -> Kind.LOWER_COMPOUND                 // leg press, RDL
         else -> Kind.ISOLATION
     }

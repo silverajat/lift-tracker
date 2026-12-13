@@ -47,7 +47,10 @@ object Routines {
     /** One machine add-on plate, in kg (before add-ons were logged, you counted each as 1 kg). */
     const val ADDON_KG = 1.0
 
-    val upper = listOf(
+    /** The upper day at the current gym (Settings > Where I am): at home, see [upperHome]. */
+    val upper: List<Exercise> get() = if (Place.gym == Place.HOME) upperHome else upperSg
+
+    private val upperSg = listOf(
         Exercise(1, Day.UPPER, "Incline bench", "3D Smith",
             listOf(w(20.0, 12), s(55.0, 10), s(55.0, 8))),
         Exercise(2, Day.UPPER, "Upper back row", "",
@@ -74,6 +77,22 @@ object Routines {
         Exercise(12, Day.UPPER, "Preacher curl", "Single-arm",
             listOf(s(32.0, 8))),
     )
+
+    /** Only at home (the home gym has no pec dec). */
+    private val chestPress = Exercise(14, Day.UPPER, "Chest press", "Machine", emptyList())
+
+    /**
+     * The upper day at home in Indonesia (14 Dec): the same, with the incline bench and overhead press on a plain Smith
+     * machine, and the chest press machine for the pec dec. Each gym keeps its own history, so the first session there
+     * starts from Singapore's numbers (the chest press from nothing) and its own numbers after that.
+     */
+    private val upperHome: List<Exercise> = upperSg.map {
+        when (it.id) {
+            1, 3 -> it.copy(detail = "Smith machine")
+            7 -> chestPress
+            else -> it
+        }
+    }
 
     /** No longer in a day's routine, but still in old sessions' history. */
     val retired = listOf(
@@ -124,7 +143,7 @@ object Routines {
     private val groups = mapOf(
         1 to Group.CHEST, 2 to Group.BACK, 3 to Group.SHOULDERS, 4 to Group.BACK,
         5 to Group.SHOULDERS, 6 to Group.SHOULDERS, 7 to Group.CHEST, 8 to Group.BACK,
-        9 to Group.ARMS, 10 to Group.ARMS, 11 to Group.ARMS, 12 to Group.ARMS, 13 to Group.ARMS,
+        9 to Group.ARMS, 10 to Group.ARMS, 11 to Group.ARMS, 12 to Group.ARMS, 13 to Group.ARMS, 14 to Group.CHEST,
         21 to Group.LEGS, 22 to Group.LEGS, 23 to Group.CORE, 24 to Group.CORE,
         25 to Group.CORE, 26 to Group.LEGS, 27 to Group.LEGS, 28 to Group.LEGS, 29 to Group.BACK,
     )
@@ -142,5 +161,5 @@ object Routines {
     fun group(ex: Exercise) = groups[ex.id] ?: Group.CORE
 
     fun forDay(day: Day) = if (day == Day.UPPER) upper else lower
-    fun byId(id: Int) = (upper + lower + retired).first { it.id == id }
+    fun byId(id: Int) = (upper + upperSg + chestPress + lower + retired).first { it.id == id }
 }
