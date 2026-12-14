@@ -102,7 +102,7 @@ object Foods {
     // 200 ml (kept under the key "lowfat" so amounts already saved still apply); full cream if that's all there is
     private val homeShake = listOf(
         Part("whey", "Whey (ON Gold Standard)", "g", 32.0, Macros(4.0625, 0.75, 0.09375, 0.0625)),
-        Part("creatine", "Creatine", "g", 3.0, Macros.ZERO),
+        Part("creatine", "Creatine", "g", 5.0, Macros.ZERO),
         Part("lowfat", "Skim milk", "ml", 250.0, g100(30.0, 3.0, 4.5, 0.0)),
         Part("fullcream", "Plain full cream milk", "ml", 0.0, g100(61.0, 3.2, 4.8, 3.3)),
     )
@@ -249,7 +249,7 @@ object Foods {
         Food("home_bowl", "Dinner bowl: red rice, sweet potato, tofu, tempeh, green chutney", Macros.ZERO),
         Food("home_bowl_sport", "Dinner bowl, sport day: more red rice, sweet potato, tofu, tempeh, green chutney", Macros.ZERO),
         Food("home_dal_bowl", "Lunch: 2 rotis and a creamy dal, vegetable and tofu sabzi", Macros.ZERO),
-        Food("home_shake", "Shake: whey 32 g + creatine 3 g in 250 ml skim milk", Macros.ZERO),
+        Food("home_shake", "Shake: whey 32 g + creatine 5 g in 250 ml skim milk", Macros.ZERO),
         // Sari Roti, his label (14 Dec): 200 kcal, 6 g protein, 35 g carbs, 3 g fat, 5 g fibre per 74 g serving (2 slices)
         Food("home_bread", "Sari Roti bread, 1 slice (37 g)", Macros(100.0, 3.0, 17.5, 1.5, 2.5), "label"),
         Food("makhana", "Makhana (fox nuts), 30 g", Macros.ZERO, "ICMR"),
@@ -661,7 +661,7 @@ object MealPlan {
     private fun describeHome(): String = """
         NOW AT HOME IN INDONESIA (Dec 2026 holidays, with his parents): vegetarian, cooking his own meals. Same targets as below.
         Breakfast (pre-workout): 1 slice Sari Roti bread, 20 g honey, 1 banana, caffeine pill 200 mg, 250 ml fresh coconut water.
-        Post-workout shake (one a day at home; a second only on a low-protein day): 32 g Optimum Nutrition Gold Standard whey (bought locally; official Tokopedia store) + 3 g creatine (post-workout) in 250 ml skim milk (his label: 30 kcal, 3 g protein, 4.5 g carbs, 0 g fat per 100 ml).
+        Post-workout shake (one a day at home; a second only on a low-protein day): 32 g Optimum Nutrition Gold Standard whey (bought locally; official Tokopedia store) + 5 g creatine (post-workout) in 250 ml skim milk (his label: 30 kcal, 3 g protein, 4.5 g carbs, 0 g fat per 100 ml).
         Bread at home: Sari Roti, 1 slice (37 g): 100 kcal, 3 g protein, 17.5 g carbs, 1.5 g fat, 2.5 g fibre. Yoghurt at home: Greenfields blueberry, 125 g: 146 kcal, 3 g protein, 23 g carbs, 4 g fat, 4 g fibre (sweetened; 11 g added sugar per 120 g).
         Lunch (made fresh daily, weighed dry/raw): 2 rotis from 60 g whole-wheat atta (no ghee) + one creamy sabzi in one pot: 50 g dry whole urad dal, 230 g vegetables (onion and tomato included), 150 g tofu (half blended in instead of cream), 1 tsp butter, ghee or oil. ~614 kcal, ~39 g protein, ~95 g carbs, ~16 g fat, ~24 g fibre.
         Dinner bowl, weighed: 85 g dry red rice (~255 g cooked), 150 g sweet potato (ubi, raw; boiled, steamed or air-fried), 150 g tofu + 60 g tempeh (raw; pan-fried, baked or air-fried with 5 g oil, not deep-fried), 30 g green chutney (no coconut). No sambal. ~730 kcal, ~34 g protein, ~105 g carbs, ~22 g fat, ~9 g fibre. On sport days 125 g dry rice.
