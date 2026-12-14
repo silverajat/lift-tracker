@@ -411,15 +411,6 @@ object MealPlan {
     }
     fun savePlaces(): String = places.entries.sortedBy { it.key }.joinToString(",") { "${it.key}=${if (it.value) 1 else 0}" }
 
-    /** Local fruit for the yoghurt bowl at home. */
-    fun homeFruit(d: DayOfWeek): Food = Foods.get(when (d) {
-        DayOfWeek.MONDAY, DayOfWeek.SUNDAY -> "papaya"
-        DayOfWeek.TUESDAY -> "guava"
-        DayOfWeek.WEDNESDAY -> "pineapple"
-        DayOfWeek.THURSDAY -> "dragon_fruit"
-        DayOfWeek.FRIDAY -> "orange"
-        DayOfWeek.SATURDAY -> "mango"
-    })
 
     private fun homeDay(date: LocalDate): List<PlannedItem> {
         val (lunch, dinner) = mains(date.dayOfWeek, h = true)
@@ -436,7 +427,8 @@ object MealPlan {
             add(PlannedItem(Slot.DINNER, dinner))
             add(PlannedItem(Slot.YOGHURT, Foods.get("yoghurt_plain")))
             add(PlannedItem(Slot.YOGHURT, Foods.get("oats")))
-            add(PlannedItem(Slot.YOGHURT, homeFruit(date.dayOfWeek)))
+            // the same fruit days as in Singapore (14 Dec)
+            fruit(date.dayOfWeek).forEachIndexed { i, f -> add(PlannedItem(Slot.YOGHURT, f, optional = i > 0)) }
             add(PlannedItem(Slot.SUPPLEMENTS, Foods.get("sleep_tea")))
             add(PlannedItem(Slot.SUPPLEMENTS, Foods.get("supplements")))
             // no psyllium: the dal and makhana already bring ~54 g of fibre
@@ -671,7 +663,7 @@ object MealPlan {
         Dinner bowl, weighed: 85 g dry red rice (~255 g cooked), 150 g sweet potato (ubi, raw; boiled, steamed or air-fried), 150 g tofu + 60 g tempeh (raw; pan-fried, baked or air-fried with 5 g oil, not deep-fried), 30 g green chutney (no coconut). No sambal. ~730 kcal, ~34 g protein, ~105 g carbs, ~22 g fat, ~9 g fibre. On sport days 125 g dry rice.
         Afternoon snack: 30 g makhana (fox nuts), plain or dry-roasted (~104 kcal, 23 g carbs, 4.4 g fibre). No banana.
         Vegetables (230 g in the lunch sabzi): any non-starchy ones: kangkung, bayam, sawi/caisim, buncis, broccoli, cauliflower, cabbage, carrot, labu siam, tomato, cucumber. Potato, corn and peas count as carbs, not vegetables.
-        9 PM yoghurt bowl: 125 g plain yoghurt + 30 g rolled oats + local fruit (Mon/Sun papaya, Tue guava, Wed pineapple, Thu dragon fruit, Fri orange, Sat mango).
+        9 PM yoghurt bowl: 125 g plain yoghurt + 30 g rolled oats + fruit, the same days as in Singapore (Mon 2 kiwis, Tue 125 g blueberries, Wed 1 cup mixed fruit, Thu 2 kiwis, Fri 125 g blueberries, Sat 1 cup guava, Sun 1 cup mango).
         Supplements and sleep tea as in Singapore; no psyllium (the dal already brings the fibre). Each gym has its own lift history in the app (weights there are a fresh start). Other vegetarian protein there: kacang hijau and other beans, peanuts (count peanut sauce as fat), soy milk, eggs and paneer if the family eats them.
         Day total ~2,260 kcal (maintenance: no sport at home, unlike Singapore), ~126 g protein (his 2.2 g/kg target), ~50 g fat, ~351 g carbs, ~49 g fibre (high but fine for a vegetarian day: ramp up, drink water; red rice to white in the tempeh bowl takes ~4 g off). Tuned on 6 Dec: protein at target, everything else to carbs.
     """.trimIndent()
