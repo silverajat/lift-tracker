@@ -83,13 +83,15 @@ object Routines {
 
     /**
      * The upper day at home in Indonesia (14 Dec): the same, with the incline bench on a plain Smith machine, the
-     * overhead press on a shoulder press machine, and the chest press machine for the pec dec. Each gym keeps its own history, so the first session there
+     * overhead press on a shoulder press machine, a cable reverse fly for the reverse pec dec, and the chest press
+     * machine for the pec dec. Each gym keeps its own history, so the first session there
      * starts from Singapore's numbers (the chest press from nothing) and its own numbers after that.
      */
     private val upperHome: List<Exercise> = upperSg.map {
         when (it.id) {
             1 -> it.copy(detail = "Smith machine")
             3 -> it.copy(detail = "Machine")
+            6 -> it.copy(name = "Reverse fly", detail = "Cable")
             7 -> chestPress
             else -> it
         }
