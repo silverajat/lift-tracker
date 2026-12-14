@@ -67,9 +67,9 @@ class MealPartsTest {
             assertTrue(day.any { it.food.id == "coconut_fresh" && !it.optional })
             assertTrue(day.none { it.food.id.startsWith("weetbix") || it.food.id == "mixed_rice" || it.food.id == "shake" })
             val t = mp.plannedTotal(d)
-            assertEquals(2293.0, t.kcal, 15.0)   // Monday's 2 kiwis (14 Dec: the same fruit days as Singapore)
+            assertEquals(2335.0, t.kcal, 15.0)   // Monday's 2 kiwis, his Sari Roti, Greenfields yoghurt and skim milk (14 Dec)
             assertTrue(day.any { it.slot == com.silverajat.lifttracker.meals.Slot.YOGHURT && it.food.id == "kiwi2" })
-            assertTrue("protein ${t.protein}", t.protein in 118.0..132.0)   // the 2.2 g/kg target, not more
+            assertTrue("protein ${t.protein}", t.protein in 116.0..132.0)   // about the 2.2 g/kg target, not more
             assertTrue("carbs ${t.carbs}", t.carbs >= 320)
             assertTrue("fat ${t.fat}", t.fat in 46.0..62.0)              // above the 0.8 g/kg floor
             assertTrue("fibre ${t.fibre}", t.fibre >= 40)
@@ -96,7 +96,7 @@ class MealPartsTest {
             assertTrue(day.none { it.food.id == "makhana" || it.food.id == "oats" })
             // the carbs before training stay
             assertTrue(day.any { it.slot == com.silverajat.lifttracker.meals.Slot.BREAKFAST && it.food.id == "honey20" })
-            assertTrue(day.any { it.slot == com.silverajat.lifttracker.meals.Slot.BREAKFAST && it.food.id == "bread" })
+            assertTrue(day.any { it.slot == com.silverajat.lifttracker.meals.Slot.BREAKFAST && it.food.id == "home_bread" })
             assertEquals(-250.0, m.plannedTotal(d).kcal - base, 20.0)
             fuel.set(mapOf(d to (base - 600).toInt()))   // as far as it goes: rice stops at 70 g
             assertEquals(70.0, m.day(d).single { it.food.id == "home_bowl" }.food.amounts.getValue("rice"), 0.01)
@@ -214,7 +214,7 @@ class MealPartsTest {
             val coconut = m.day(d).first { it.food.id == "coconut_fresh" }
             val log = listOf(logged(d, coconut, 420))
             val plan = m.day(d, log, ms(d, 421))
-            assertTrue(plan.toString(), plan.none { it.slot == slot("BREAKFAST") && it.food.id in setOf("honey20", "bread") })
+            assertTrue(plan.toString(), plan.none { it.slot == slot("BREAKFAST") && it.food.id in setOf("honey20", "bread", "home_bread") })
             assertEquals(floor.toDouble(), log.sumOf { it.macros.kcal } + plan.sumOf { it.food.macros.kcal }, 30.0)
         } finally { m.home = false; fuel.set(emptyMap()) }
     }
@@ -357,7 +357,7 @@ class MealPartsTest {
             val byId = m.day(d).filter { it.slot == slot("BREAKFAST") && it.food.id in setOf("banana", "caffeine") }.map { logged(d, it, 400) }
             val plan = m.day(d, byId + listOf(custom("Bread", 100.0), custom("Honey", 30.0)), ms(d, 401))
             val breakfast = plan.filter { it.slot == slot("BREAKFAST") }.map { it.food.id }
-            assertTrue(breakfast.toString(), "coconut_fresh" in breakfast && "bread" !in breakfast)
+            assertTrue(breakfast.toString(), "coconut_fresh" in breakfast && "home_bread" !in breakfast)
         } finally { m.home = false }
     }
 }

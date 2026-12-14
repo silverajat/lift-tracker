@@ -98,11 +98,12 @@ object Foods {
         Part("oil", "Butter, ghee or oil", "g", 5.0, Macros(9.0, 0.0, 0.0, 1.0)),
         Part("paneer", "Paneer", "g", 0.0, g100(296.0, 18.0, 3.0, 23.0)),
     )
-    // home shake: the same whey, in plain milk. Low-fat (about 1.5%) by default; full cream has twice the fat.
+    // home shake: the same whey, in milk. His skim milk's label (14 Dec): 60 kcal, 6 g protein, 9 g carbs, 0 g fat per
+    // 200 ml (kept under the key "lowfat" so amounts already saved still apply); full cream if that's all there is
     private val homeShake = listOf(
         Part("whey", "Whey (ON Gold Standard)", "g", 32.0, Macros(4.0625, 0.75, 0.09375, 0.0625)),
         Part("creatine", "Creatine", "g", 3.0, Macros.ZERO),
-        Part("lowfat", "Plain low-fat milk", "ml", 250.0, g100(46.0, 3.4, 4.9, 1.5)),
+        Part("lowfat", "Skim milk", "ml", 250.0, g100(30.0, 3.0, 4.5, 0.0)),
         Part("fullcream", "Plain full cream milk", "ml", 0.0, g100(61.0, 3.2, 4.8, 3.3)),
     )
 
@@ -116,8 +117,8 @@ object Foods {
         "makhana" to one("g", "Makhana", "g", 30.0, g100(347.0, 9.7, 76.9, 0.1, 14.7) * 30.0),
         // rolled oats (USDA): 379 / 13.2 / 67.7 / 6.5 / 10.1 per 100 g; in the yoghurt bowl at home, for the Weet-Bix
         "oats" to one("g", "Rolled oats", "g", 30.0, g100(379.0, 13.2, 67.7, 6.5, 10.1) * 30.0),
-        // plain low-fat yoghurt (USDA): 63 / 5.3 / 7.0 / 1.6 per 100 g
-        "yoghurt_plain" to one("g", "Plain yoghurt", "g", 125.0, g100(63.0, 5.25, 7.04, 1.55) * 125.0),
+        // Greenfields blueberry yoghurt, his label (14 Dec): 140 kcal, 3 g protein, 22 g carbs, 4 g fat, 4 g fibre per 120 g
+        "yoghurt_plain" to one("g", "Greenfields blueberry yoghurt", "g", 125.0, g100(116.67, 2.5, 18.33, 3.33, 3.33) * 125.0),
         "mixed_rice" to mixedRice(false),
         "mixed_rice_red" to mixedRice(true),
         "salad_egg" to salad(true),
@@ -248,10 +249,12 @@ object Foods {
         Food("home_bowl", "Dinner bowl: red rice, sweet potato, tofu, tempeh, green chutney", Macros.ZERO),
         Food("home_bowl_sport", "Dinner bowl, sport day: more red rice, sweet potato, tofu, tempeh, green chutney", Macros.ZERO),
         Food("home_dal_bowl", "Lunch: 2 rotis and a creamy dal, vegetable and tofu sabzi", Macros.ZERO),
-        Food("home_shake", "Shake: whey 32 g + creatine 3 g in 250 ml plain milk", Macros.ZERO),
+        Food("home_shake", "Shake: whey 32 g + creatine 3 g in 250 ml skim milk", Macros.ZERO),
+        // Sari Roti, his label (14 Dec): 200 kcal, 6 g protein, 35 g carbs, 3 g fat, 5 g fibre per 74 g serving (2 slices)
+        Food("home_bread", "Sari Roti bread, 1 slice (37 g)", Macros(100.0, 3.0, 17.5, 1.5, 2.5), "label"),
         Food("makhana", "Makhana (fox nuts), 30 g", Macros.ZERO, "ICMR"),
         Food("oats", "Rolled oats, 30 g", Macros.ZERO),
-        Food("yoghurt_plain", "Plain yoghurt, 125 g", Macros.ZERO),
+        Food("yoghurt_plain", "Greenfields blueberry yoghurt, 125 g", Macros.ZERO),
         Food("apple", "Apple, 150 g", Macros(78.0, 0.4, 20.7, 0.3, 3.6)),
         Food("orange", "Orange, 150 g", Macros(70.0, 1.4, 17.7, 0.2, 3.6)),
         Food("supplements", "Zinc 30 mg, magnesium glycinate 200 mg, D3/K2, omega-3", Macros(10.0, 0.0, 0.0, 1.0)),
@@ -416,7 +419,7 @@ object MealPlan {
         val (lunch, dinner) = mains(date.dayOfWeek, h = true)
         return buildList {
             add(PlannedItem(Slot.BREAKFAST, Foods.get("coconut_fresh")))
-            add(PlannedItem(Slot.BREAKFAST, Foods.get("bread")))
+            add(PlannedItem(Slot.BREAKFAST, Foods.get("home_bread")))
             add(PlannedItem(Slot.BREAKFAST, Foods.get("honey20")))
             add(PlannedItem(Slot.BREAKFAST, Foods.get("banana")))
             add(PlannedItem(Slot.BREAKFAST, Foods.get("caffeine")))
@@ -606,7 +609,7 @@ object MealPlan {
             less(Slot.DINNER, "home_bowl", "ubi", floor = 50.0)
             less(Slot.DINNER, "home_bowl", "rice", floor = 70.0)
             less(Slot.BREAKFAST, "honey20", "g")
-            drop(Slot.BREAKFAST, "bread")
+            drop(Slot.BREAKFAST, "home_bread")
         } else {
             if (g >= 0.75 * (kcal("chicken_rice") - kcal("mixed_rice"))) swap("mixed_rice", "chicken_rice")
             more("weetbix_extra", "g", 60.0, Slot.YOGHURT, "weetbix_bowl")
@@ -657,15 +660,16 @@ object MealPlan {
 
     private fun describeHome(): String = """
         NOW AT HOME IN INDONESIA (Dec 2026 holidays, with his parents): vegetarian, cooking his own meals. Same targets as below.
-        Breakfast (pre-workout): 1 slice white bread, 20 g honey, 1 banana, caffeine pill 200 mg, 250 ml fresh coconut water.
-        Post-workout shake (one a day at home; a second only on a low-protein day): 32 g Optimum Nutrition Gold Standard whey (bought locally; official Tokopedia store) + 3 g creatine (post-workout) in 250 ml plain low-fat milk (full cream if that's all there is: +4 g fat a shake). Plain milk has ~3.3 g protein per 100 ml; flavoured/kids' boxed milk has less.
+        Breakfast (pre-workout): 1 slice Sari Roti bread, 20 g honey, 1 banana, caffeine pill 200 mg, 250 ml fresh coconut water.
+        Post-workout shake (one a day at home; a second only on a low-protein day): 32 g Optimum Nutrition Gold Standard whey (bought locally; official Tokopedia store) + 3 g creatine (post-workout) in 250 ml skim milk (his label: 30 kcal, 3 g protein, 4.5 g carbs, 0 g fat per 100 ml).
+        Bread at home: Sari Roti, 1 slice (37 g): 100 kcal, 3 g protein, 17.5 g carbs, 1.5 g fat, 2.5 g fibre. Yoghurt at home: Greenfields blueberry, 125 g: 146 kcal, 3 g protein, 23 g carbs, 4 g fat, 4 g fibre (sweetened; 11 g added sugar per 120 g).
         Lunch (made fresh daily, weighed dry/raw): 2 rotis from 60 g whole-wheat atta (no ghee) + one creamy sabzi in one pot: 50 g dry whole urad dal, 230 g vegetables (onion and tomato included), 150 g tofu (half blended in instead of cream), 1 tsp butter, ghee or oil. ~614 kcal, ~39 g protein, ~95 g carbs, ~16 g fat, ~24 g fibre.
         Dinner bowl, weighed: 85 g dry red rice (~255 g cooked), 150 g sweet potato (ubi, raw; boiled, steamed or air-fried), 150 g tofu + 60 g tempeh (raw; pan-fried, baked or air-fried with 5 g oil, not deep-fried), 30 g green chutney (no coconut). No sambal. ~730 kcal, ~34 g protein, ~105 g carbs, ~22 g fat, ~9 g fibre. On sport days 125 g dry rice.
         Afternoon snack: 30 g makhana (fox nuts), plain or dry-roasted (~104 kcal, 23 g carbs, 4.4 g fibre). No banana.
         Vegetables (230 g in the lunch sabzi): any non-starchy ones: kangkung, bayam, sawi/caisim, buncis, broccoli, cauliflower, cabbage, carrot, labu siam, tomato, cucumber. Potato, corn and peas count as carbs, not vegetables.
-        9 PM yoghurt bowl: 125 g plain yoghurt + 30 g rolled oats + fruit, the same days as in Singapore (Mon 2 kiwis, Tue 125 g blueberries, Wed 1 cup mixed fruit, Thu 2 kiwis, Fri 125 g blueberries, Sat 1 cup guava, Sun 1 cup mango).
+        9 PM yoghurt bowl: 125 g Greenfields blueberry yoghurt + 30 g rolled oats + fruit, the same days as in Singapore (Mon 2 kiwis, Tue 125 g blueberries, Wed 1 cup mixed fruit, Thu 2 kiwis, Fri 125 g blueberries, Sat 1 cup guava, Sun 1 cup mango).
         Supplements and sleep tea as in Singapore; no psyllium (the dal already brings the fibre). Each gym has its own lift history in the app (weights there are a fresh start). Other vegetarian protein there: kacang hijau and other beans, peanuts (count peanut sauce as fat), soy milk, eggs and paneer if the family eats them.
-        Day total ~2,260 kcal (maintenance: no sport at home, unlike Singapore), ~126 g protein (his 2.2 g/kg target), ~50 g fat, ~351 g carbs, ~49 g fibre (high but fine for a vegetarian day: ramp up, drink water; red rice to white in the tempeh bowl takes ~4 g off). Tuned on 6 Dec: protein at target, everything else to carbs.
+        Day total ~2,330 kcal before the daily aim adjusts it (maintenance: no sport at home, unlike Singapore), ~122 g protein (just under his 2.2 g/kg target since his labels went in on 14 Dec: the Greenfields yoghurt has 3 g protein per 120 g, plain yoghurt about 6), ~49 g fat, ~49 g fibre.
     """.trimIndent()
 
     private fun describeSg(): String = """
