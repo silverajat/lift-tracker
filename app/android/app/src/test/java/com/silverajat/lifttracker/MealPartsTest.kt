@@ -360,4 +360,22 @@ class MealPartsTest {
             assertTrue(breakfast.toString(), "coconut_fresh" in breakfast && "home_bread" !in breakfast)
         } finally { m.home = false }
     }
+
+    @Test fun whatsLeftOfAMealIsSkippedOnceALaterOneIsLogged() {
+        // home: breakfast without the coconut water, then the shake: the coconut water's calories go to the rest of the day
+        val m = com.silverajat.lifttracker.meals.MealPlan
+        val fuel = com.silverajat.lifttracker.meals.ActivityFuel
+        val d = java.time.LocalDate.of(2026, 12, 14)
+        m.home = true
+        try {
+            val aim = m.baseTotal(d).toInt() - 200
+            fuel.set(mapOf(d to aim))
+            val full = m.day(d)
+            val log = full.filter { it.slot == slot("BREAKFAST") && it.food.id != "coconut_fresh" }.map { logged(d, it, 420) } +
+                full.filter { it.slot == slot("POST_WORKOUT") }.map { logged(d, it, 510) }
+            val plan = m.day(d, log, ms(d, 600))
+            assertTrue(plan.toString(), plan.none { it.slot == slot("BREAKFAST") })
+            assertEquals(aim.toDouble(), log.sumOf { it.macros.kcal } + plan.sumOf { it.food.macros.kcal }, 60.0)
+        } finally { m.home = false; fuel.set(emptyMap()) }
+    }
 }

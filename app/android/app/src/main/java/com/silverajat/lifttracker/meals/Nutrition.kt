@@ -449,7 +449,13 @@ object MealPlan {
         val h = homeOn(date)
         val base = baseDay(date, h)
         val logged = eaten.filter { it.date == date }
-        val todo = if (logged.isEmpty()) base else remaining(base, logged)
+        // what's left of a meal you started, once a later meal is logged, was skipped: its calories go to the meals still
+        // ahead (14 Dec: the coconut water he didn't have stayed "to come" all day). A meal with nothing logged at all
+        // stays on the plan (more likely not logged yet), and the snack is eaten whenever
+        val passed = logged.map { it.slot }.toSet().filter { s ->
+            s in MEALS && s != Slot.SNACK && logged.any { it.slot in MEALS && it.slot != Slot.SNACK && it.slot.ordinal > s.ordinal }
+        }.toSet()
+        val todo = (if (logged.isEmpty()) base else remaining(base, logged)).filter { it.slot !in passed }
         val aim = ActivityFuel.aim(date) ?: return todo
         val have = logged.sumOf { it.macros.kcal } + todo.filter { !it.optional }.sumOf { it.food.macros.kcal }
         return adjust(todo, aim - have, closed(logged, nowMs), h).sortedBy { it.slot.ordinal }
