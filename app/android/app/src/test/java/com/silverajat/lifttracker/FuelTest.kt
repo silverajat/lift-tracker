@@ -25,7 +25,7 @@ class FuelTest {
     }
 
     @Test fun aBigDayIsPaidBackOverDays() {
-        assertEquals(-300, gap(result(mapOf(tue.minusDays(1) to 1000))))
+        assertEquals(-250, gap(result(mapOf(tue.minusDays(1) to 1000))))   // 30% is 300, capped at 250 (the rest carries)
     }
 
     @Test fun aPaybackDayIsntPaidBackAgain() {
@@ -47,7 +47,7 @@ class FuelTest {
         // before the plan, nobody paid anything back: 60 days of +300 must not pile up into the cap
         val d = LocalDate.of(2026, 12, 11)
         val r = result(emptyMap()).let { r0 -> r0.copy(days = r0.days.filter { it.date < d }.map { it.copy(net = 300, logged = true) }) }
-        assertEquals(2200 - 300.0, Energy.planGaps(r, d, 0).getValue(d).toDouble(), 1.0)
+        assertEquals(2200 - Energy.MAX_DEFICIT, Energy.planGaps(r, d, 0).getValue(d).toDouble(), 1.0)
     }
 
     @Test fun theDaysNetIsJudgedOnTheBurnItsAimAssumed() {
@@ -65,7 +65,7 @@ class FuelTest {
         assertEquals(-300.0, Energy.rangeNudge(58.0), 0.01)    // outside: 2 weeks, capped
         assertEquals(146.7, Energy.rangeNudge(56.6), 0.5)
         assertEquals(300.0, Energy.rangeNudge(56.2), 0.01)
-        assertEquals(-300, gap(result(emptyMap(), trend = 58.0)))
+        assertEquals(-Energy.MAX_DEFICIT.toInt(), gap(result(emptyMap(), trend = 58.0)))   // the nudge, capped
     }
 
     /** The loop over many days: eat the plan's aim (plus one-off surprises), burn a steady 2,200, track the weight. */
@@ -144,5 +144,12 @@ class FuelTest {
     @Test fun aWeeklyNightOutStaysInRange() {
         val (_, kg) = simulate(120, 57.0) { if (it % 7 == 5) 1200 else 0 }
         assertTrue("$kg", kg in 56.8..57.3)
+    }
+
+    @Test fun noDayGoesFarUnderButNothingIsDropped() {
+        // a +1,500 night: no day after it is more than 250 under the burn, and it still comes back off in full
+        val (nets, _) = simulate(20, 57.0, weightFeedback = false) { if (it == 1) 1500 else 0 }
+        assertTrue(nets.toString(), nets.drop(2).all { it >= -Energy.MAX_DEFICIT - 1 })
+        assertEquals(0.0, nets.sum().toDouble(), 30.0)
     }
 }

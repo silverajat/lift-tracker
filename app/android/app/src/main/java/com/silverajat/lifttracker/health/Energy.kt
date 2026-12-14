@@ -108,9 +108,10 @@ object Energy {
         val net = e.days.filter { it.logged && it.net != null }.associate { it.date to it.net!!.toDouble() }
         val dev = HashMap<LocalDate, Double>()
         val out = HashMap<LocalDate, Int>()
+        var carry = 0.0
         var d = minOf(e.days.firstOrNull()?.date ?: today, today.minusDays(days))
         while (d <= today) {
-            val owed = PAYBACK.withIndex().sumOf { (i, w) -> w * (dev[d.minusDays(i + 1L)] ?: 0.0) }.coerceIn(-1000.0, 700.0)
+            val owed = (PAYBACK.withIndex().sumOf { (i, w) -> w * (dev[d.minusDays(i + 1L)] ?: 0.0) } + carry).coerceIn(-1000.0, 700.0)
             // a past day's trend as it stood that day, after its morning weigh-in (what its aim was built on)
             // the range steers the weight trend you see (WeightTrend, passed in by the app); the model's own trend if not
             val trend = trendOf?.invoke(d)
@@ -119,7 +120,13 @@ object Energy {
             val pb = plannedBurn(e, fitbit, d, today, nowMin)
             // the aim the plan can actually serve: past the most it can trim or add, the rest isn't owed again the next
             // day (12 Dec final review: at the trim floor "owed" wound up to its cap on a day that was eaten as planned)
-            val aim = (pb - owed + nudge).let { a -> planRange?.invoke(d)?.let { a.coerceIn(it) } ?: a }
+            // never more than MAX_DEFICIT under the burn on any one day (14 Dec, for the recomp: muscle gain suffers on
+            // big single-day deficits, fat loss only cares about the week); the part of what's owed that doesn't fit
+            // today carries to the next days instead of being dropped (the weight range's nudge is recomputed daily)
+            val wanted = pb - owed + nudge
+            val capped = maxOf(wanted, pb - MAX_DEFICIT)
+            carry = if (d >= PLAN_FROM) minOf(capped - wanted, maxOf(owed, 0.0)) else 0.0
+            val aim = capped.let { a -> planRange?.invoke(d)?.let { a.coerceIn(it) } ?: a }
             if (d >= today.minusDays(days)) out[d] = aim.roundToInt()
             // before the plan existed nothing was asked of a day, so it's judged against even: otherwise the range's
             // nudge would be "owed" for days nobody was told about, doubling it for the first few days
@@ -150,6 +157,8 @@ object Energy {
     // over a week (13 Dec review): paid back 60/25/10/5% the aim hit the plan's trim floor on 17% of days and the
     // part past the floor was never paid back (trend ~57.1-57.3); spread out, the same days fit inside the plan
     private val PAYBACK = listOf(0.3, 0.2, 0.15, 0.12, 0.1, 0.08, 0.05)
+    /** The most a day's aim goes under its planned burn (~10% of a typical day). */
+    const val MAX_DEFICIT = 250.0
     /** The day this plan (payback of deviations and the weight range) started. */
     private val PLAN_FROM: LocalDate = LocalDate.of(2026, 12, 12)
 
