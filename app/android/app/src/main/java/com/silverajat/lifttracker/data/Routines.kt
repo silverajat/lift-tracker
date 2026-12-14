@@ -82,13 +82,14 @@ object Routines {
     private val chestPress = Exercise(14, Day.UPPER, "Chest press", "Machine", emptyList())
 
     /**
-     * The upper day at home in Indonesia (14 Dec): the same, with the incline bench and overhead press on a plain Smith
-     * machine, and the chest press machine for the pec dec. Each gym keeps its own history, so the first session there
+     * The upper day at home in Indonesia (14 Dec): the same, with the incline bench on a plain Smith machine, the
+     * overhead press on a shoulder press machine, and the chest press machine for the pec dec. Each gym keeps its own history, so the first session there
      * starts from Singapore's numbers (the chest press from nothing) and its own numbers after that.
      */
     private val upperHome: List<Exercise> = upperSg.map {
         when (it.id) {
-            1, 3 -> it.copy(detail = "Smith machine")
+            1 -> it.copy(detail = "Smith machine")
+            3 -> it.copy(detail = "Machine")
             7 -> chestPress
             else -> it
         }
@@ -100,7 +101,10 @@ object Routines {
             listOf(s(45.0, 12))),
     )
 
-    val lower = listOf(
+    /** The lower day at the current gym: at home the leg curl is lying, not seated. */
+    val lower: List<Exercise> get() = if (Place.gym == Place.HOME) lowerHome else lowerSg
+
+    private val lowerSg = listOf(
         Exercise(21, Day.LOWER, "Leg press", "",
             listOf(w(79.0, 15), s(142.0, 13), s(142.0, 13)), step = 5.0),
         Exercise(22, Day.LOWER, "Romanian deadlift", "RDL",
@@ -120,6 +124,8 @@ object Routines {
         Exercise(29, Day.LOWER, "Back extension", "",
             listOf(s(30.0, 11), s(30.0, 11))),
     )
+
+    private val lowerHome: List<Exercise> = lowerSg.map { if (it.id == 27) it.copy(detail = "Lying") else it }
 
     // Rest: 3 min after the big lifts (incline bench, lat pulldown), 90 s
     // after the last four arm moves, 2 min after everything else.
@@ -161,5 +167,5 @@ object Routines {
     fun group(ex: Exercise) = groups[ex.id] ?: Group.CORE
 
     fun forDay(day: Day) = if (day == Day.UPPER) upper else lower
-    fun byId(id: Int) = (upper + upperSg + chestPress + lower + retired).first { it.id == id }
+    fun byId(id: Int) = (upper + upperSg + chestPress + lower + lowerSg + retired).first { it.id == id }
 }
