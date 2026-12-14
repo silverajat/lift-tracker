@@ -67,7 +67,8 @@ class MealPartsTest {
             assertTrue(day.any { it.food.id == "coconut_fresh" && !it.optional })
             assertTrue(day.none { it.food.id.startsWith("weetbix") || it.food.id == "mixed_rice" || it.food.id == "shake" })
             val t = mp.plannedTotal(d)
-            assertEquals(2263.0, t.kcal, 15.0)
+            assertEquals(2293.0, t.kcal, 15.0)   // Monday's 2 kiwis (14 Dec: the same fruit days as Singapore)
+            assertTrue(day.any { it.slot == com.silverajat.lifttracker.meals.Slot.YOGHURT && it.food.id == "kiwi2" })
             assertTrue("protein ${t.protein}", t.protein in 118.0..132.0)   // the 2.2 g/kg target, not more
             assertTrue("carbs ${t.carbs}", t.carbs >= 320)
             assertTrue("fat ${t.fat}", t.fat in 46.0..62.0)              // above the 0.8 g/kg floor
