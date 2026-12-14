@@ -88,16 +88,17 @@ class MealPartsTest {
         m.home = true
         try {
             val base = m.plannedTotal(d).kcal
-            fuel.set(mapOf(d to (base - 250).toInt()))   // makhana (-104), oats (-114), a little sweet potato
+            fuel.set(mapOf(d to (base - 120).toInt()))   // a little from each: the snack and the oats stay
             val day = m.day(d)
             val bowl = day.single { it.food.id == "home_bowl" }.food
-            assertEquals(85.0, bowl.amounts.getValue("rice"), 0.01)
-            assertEquals(112.5, bowl.amounts.getValue("ubi"), 5.0)   // 110 or 115 g, by rounding
-            assertTrue(day.none { it.food.id == "makhana" || it.food.id == "oats" })
+            val makhana = day.single { it.food.id == "makhana" }.food.amounts.getValue("g")
+            val oats = day.single { it.food.id == "oats" }.food.amounts.getValue("g")
+            assertTrue("makhana $makhana oats $oats", makhana in 10.0..25.0 && oats in 10.0..25.0)
+            assertTrue(bowl.amounts.toString(), bowl.amounts.getValue("ubi") < 150.0 && bowl.amounts.getValue("rice") < 85.0)
             // the carbs before training stay
             assertTrue(day.any { it.slot == com.silverajat.lifttracker.meals.Slot.BREAKFAST && it.food.id == "honey20" })
             assertTrue(day.any { it.slot == com.silverajat.lifttracker.meals.Slot.BREAKFAST && it.food.id == "home_bread" })
-            assertEquals(-250.0, m.plannedTotal(d).kcal - base, 20.0)
+            assertEquals(-120.0, m.plannedTotal(d).kcal - base, 12.0)
             fuel.set(mapOf(d to (base - 600).toInt()))   // as far as it goes: rice stops at 70 g
             assertEquals(70.0, m.day(d).single { it.food.id == "home_bowl" }.food.amounts.getValue("rice"), 0.01)
         } finally { m.home = false; fuel.set(emptyMap()) }

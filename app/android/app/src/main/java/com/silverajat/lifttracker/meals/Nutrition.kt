@@ -581,6 +581,33 @@ object MealPlan {
             if (to <= 0.0) out.removeAt(i)
             else { val nf = Foods.withAmounts(f, f.amounts + (part to to)); out[i] = out[i].copy(food = nf); g -= nf.macros.kcal }
         }
+        /**
+         * Weighed foods trimmed together, 5 g at a time, each giving up about as many kcal as the others, down to their
+         * floors (14 Dec: one food at a time took the whole afternoon snack off on a day only ~100 under the plan).
+         * [levers]: slot, food id, part, floor in g.
+         */
+        fun spread(vararg levers: Triple<Slot, String, Pair<String, Double>>) {
+            val removed = DoubleArray(levers.size)
+            while (g <= -7) {
+                var best = -1; var bestStep = 0.0
+                levers.forEachIndexed { k, (slot, id, pf) ->
+                    val i = at(slot, id); if (i < 0) return@forEachIndexed
+                    val f = out[i].food
+                    val cur = amount(f, pf.first)
+                    if (cur - 5.0 < pf.second - 1e-9) return@forEachIndexed
+                    val step = f.macros.kcal - Foods.withAmounts(f, f.amounts + (pf.first to cur - 5.0)).macros.kcal
+                    if (step <= 0 || step / 2 > -g) return@forEachIndexed
+                    if (best < 0 || removed[k] < removed[best]) { best = k; bestStep = step }
+                }
+                if (best < 0) break
+                val (slot, id, pf) = levers[best]
+                val i = at(slot, id)
+                val f = out[i].food
+                val to = amount(f, pf.first) - 5.0
+                if (to <= 0.0) out.removeAt(i) else out[i] = out[i].copy(food = Foods.withAmounts(f, f.amounts + (pf.first to to)))
+                g += bestStep; removed[best] += bestStep
+            }
+        }
         /** Counted food: off the plan when at least half of it is over. */
         fun drop(slot: Slot, id: String) {
             val i = at(slot, id)
@@ -608,12 +635,10 @@ object MealPlan {
             if (g >= 0.75 * (kcal("home_bowl_sport") - kcal("home_bowl"))) swap("home_bowl", "home_bowl_sport")
             more("roti_extra", "roti", 3.0, Slot.LUNCH, "home_dal_bowl", step = 1.0)
             one("banana_extra", Slot.SNACK)
-            // less (14 Dec): the carbs before training go last. Makhana, the bowl's oats, sweet potato (down to 50 g),
-            // dinner rice (never under 70 g dry), and only then breakfast honey and bread
-            less(Slot.SNACK, "makhana", "g")
-            less(Slot.YOGHURT, "oats", "g")
-            less(Slot.DINNER, "home_bowl", "ubi", floor = 50.0)
-            less(Slot.DINNER, "home_bowl", "rice", floor = 70.0)
+            // less (14 Dec): a little from each of the makhana, the bowl's oats, sweet potato (down to 50 g) and dinner
+            // rice (never under 70 g dry), so every meal stays; the carbs before training only after all of those
+            spread(Triple(Slot.SNACK, "makhana", "g" to 0.0), Triple(Slot.YOGHURT, "oats", "g" to 0.0),
+                Triple(Slot.DINNER, "home_bowl", "ubi" to 50.0), Triple(Slot.DINNER, "home_bowl", "rice" to 70.0))
             less(Slot.BREAKFAST, "honey20", "g")
             drop(Slot.BREAKFAST, "home_bread")
         } else {
