@@ -366,7 +366,7 @@ object Analysis {
             val z = (rhrBase.mean - rhrToday) / rhrBase.sd
             val e = z.coerceIn(-2.5, 1.0)   // lower than usual helps a little; higher hurts a lot
             parts += e to 0.25
-            contrib += Contributor(if (useNight) "Resting HR, asleep" else "Resting HR", "$rhrToday bpm", "normal ${rhrBase.mean.roundToInt()} · ${word(-z, "higher", "lower")}", if (abs(z) < 1) null else e > 0)
+            contrib += Contributor(if (useNight) "Lowest HR asleep" else "Resting HR", "$rhrToday bpm", "normal ${rhrBase.mean.roundToInt()} · ${word(-z, "higher", "lower")}", if (abs(z) < 1) null else e > 0)
         }
         if (sleepPerf != null) {
             // last night counts most, the three before it too (one bad night matters less than a run of them)
