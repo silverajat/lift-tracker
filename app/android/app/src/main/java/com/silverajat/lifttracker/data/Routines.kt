@@ -103,7 +103,10 @@ object Routines {
             listOf(s(45.0, 12))),
     )
 
-    /** The lower day at the current gym: at home the leg curl is lying, not seated. */
+    /**
+     * The lower day at the current gym. At home (14-15 Dec): hanging leg raises for the reverse ab crunches, a standing
+     * calf raise on both legs for the single-leg one on the leg press, and the leg curl lying, not seated.
+     */
     val lower: List<Exercise> get() = if (Place.gym == Place.HOME) lowerHome else lowerSg
 
     private val lowerSg = listOf(
@@ -121,18 +124,27 @@ object Routines {
             listOf(s(70.0, 12), s(77.0, 8))),
         Exercise(27, Day.LOWER, "Leg curl", "",
             listOf(s(54.0, 12), s(61.0, 8))),
-        Exercise(28, Day.LOWER, "Single-leg calf raise", "",
+        Exercise(28, Day.LOWER, "Single-leg calf raise", "On the leg press",
             listOf(s(61.0, 10), s(61.0, 10))),
         Exercise(29, Day.LOWER, "Back extension", "",
             listOf(s(30.0, 11), s(30.0, 11))),
     )
 
-    private val lowerHome: List<Exercise> = lowerSg.map { if (it.id == 27) it.copy(detail = "Lying") else it }
+    private val hangingLegRaise = Exercise(30, Day.LOWER, "Hanging leg raises", "Bodyweight", emptyList(), bodyweight = true)
+    private val calfRaise = Exercise(31, Day.LOWER, "Calf raise", "Standing", emptyList())
+    private val lowerHome: List<Exercise> = lowerSg.map {
+        when (it.id) {
+            24 -> hangingLegRaise
+            27 -> it.copy(detail = "Lying")
+            28 -> calfRaise
+            else -> it
+        }
+    }
 
     // Rest: 3 min after the big lifts (incline bench, lat pulldown), 90 s
     // after the last four arm moves, 2 min after everything else.
     private val big = setOf(1, 4, 21, 22)          // 3 min: heavy compounds (lower: leg press, RDL)
-    private val arms = setOf(9, 10, 11, 12, 13, 25, 28) // 1:30: arms, woodchoppers, calf raises
+    private val arms = setOf(9, 10, 11, 12, 13, 25, 28, 31) // 1:30: arms, woodchoppers, calf raises
 
     // Done one arm at a time, left arm first. The pod is on the right wrist,
     // so it counts the right arm's reps (you match them on the left).
@@ -145,7 +157,7 @@ object Routines {
     private val bothSidesSeen = setOf(28)
     fun podSeesBothSides(exerciseId: Int) = exerciseId in bothSidesSeen
     // the wrist hardly moves (legs or hips do the work): the pod can't count these
-    private val wristStill = setOf(24, 26, 27)   // reverse ab crunches, leg extension, leg curl
+    private val wristStill = setOf(24, 26, 27, 30)   // reverse ab crunches, leg extension, leg curl, hanging leg raises
     fun podCounts(exerciseId: Int) = exerciseId !in wristStill
 
     private val groups = mapOf(
@@ -154,6 +166,7 @@ object Routines {
         9 to Group.ARMS, 10 to Group.ARMS, 11 to Group.ARMS, 12 to Group.ARMS, 13 to Group.ARMS, 14 to Group.CHEST,
         21 to Group.LEGS, 22 to Group.LEGS, 23 to Group.CORE, 24 to Group.CORE,
         25 to Group.CORE, 26 to Group.LEGS, 27 to Group.LEGS, 28 to Group.LEGS, 29 to Group.BACK,
+        30 to Group.CORE, 31 to Group.LEGS,
     )
 
     /** Rest after a warm-up set (they're light). */
@@ -169,5 +182,5 @@ object Routines {
     fun group(ex: Exercise) = groups[ex.id] ?: Group.CORE
 
     fun forDay(day: Day) = if (day == Day.UPPER) upper else lower
-    fun byId(id: Int) = (upper + upperSg + chestPress + lower + lowerSg + retired).first { it.id == id }
+    fun byId(id: Int) = (upper + upperSg + chestPress + lower + lowerSg + hangingLegRaise + calfRaise + retired).first { it.id == id }
 }
