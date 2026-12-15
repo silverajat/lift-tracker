@@ -53,7 +53,7 @@ object Routines {
     private val upperSg = listOf(
         Exercise(1, Day.UPPER, "Incline bench", "3D Smith",
             listOf(w(20.0, 12), s(55.0, 10), s(55.0, 8))),
-        Exercise(2, Day.UPPER, "Upper back row", "",
+        Exercise(2, Day.UPPER, "Upper back row", "Smith",
             listOf(w(20.0, 12), s(45.0, 9), s(45.0, 10))),
         Exercise(3, Day.UPPER, "Overhead press", "3D Smith",
             listOf(w(20.0, 12), s(50.0, 8), s(50.0, 8))),
@@ -90,6 +90,7 @@ object Routines {
     private val upperHome: List<Exercise> = upperSg.map {
         when (it.id) {
             1 -> it.copy(detail = "Smith machine")
+            2 -> it.copy(detail = "Machine")
             3 -> it.copy(detail = "Machine")
             6 -> it.copy(name = "Reverse fly", detail = "Cable")
             7 -> chestPress
@@ -184,8 +185,12 @@ object Routines {
      */
     fun baseline(ex: Exercise): List<PlanSet> = if (Place.gym == Place.SG) ex.last else emptyList()
 
-    /** Lifts done on different equipment at home (Smith machine, shoulder press machine, cable reverse fly). */
-    private val homeVariant = setOf(1, 3, 6)
+    /**
+     * Lifts done differently at home (15 Dec): incline bench on a plain Smith machine, upper back row on a machine (a
+     * Smith in Singapore), shoulder press machine, lat pulldown with another grip, cable reverse fly, another rows
+     * machine. The same at both: lateral raises, the arm moves, and the whole lower day (the leg press is close enough).
+     */
+    private val homeVariant = setOf(1, 2, 3, 4, 6, 8)
     /**
      * Which rep counter a set trains and uses: a lift done on different equipment at home gets its own (15 Dec: a
      * shoulder press machine moves differently from the 3D Smith overhead press), so neither gym's sets blur the other's.

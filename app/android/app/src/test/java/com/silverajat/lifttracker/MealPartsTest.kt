@@ -395,6 +395,8 @@ class MealPartsTest {
         val sg = com.silverajat.lifttracker.data.Place.SG
         assertEquals(3, r.countKey(3, sg))
         assertTrue(r.countKey(3, home) != 3 && r.countKey(1, home) != 1 && r.countKey(6, home) != 6)
-        assertEquals(2, r.countKey(2, home))   // the same upper back row at both gyms
+        assertEquals(5, r.countKey(5, home))   // lateral raises: the same at both gyms
+        assertTrue(r.countKey(2, home) != 2 && r.countKey(8, home) != 8 && r.countKey(4, home) != 4)
+        assertEquals(21, r.countKey(21, home))
     }
 }
