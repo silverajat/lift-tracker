@@ -144,7 +144,7 @@ fun ExerciseScreen(vm: AppViewModel, exerciseId: Int) {
                         }
                     }
                 }
-                CounterCard(model.perExercise[ex.id], training, Routines.isOneArm(ex))
+                CounterCard(model.perExercise[Routines.countKey(ex.id, gym)], training, Routines.isOneArm(ex))
             } else {
                 sessions.reversed().forEach { s ->
                     Card(Modifier.fillMaxWidth()) {

@@ -184,6 +184,14 @@ object Routines {
      */
     fun baseline(ex: Exercise): List<PlanSet> = if (Place.gym == Place.SG) ex.last else emptyList()
 
+    /** Lifts done on different equipment at home (Smith machine, shoulder press machine, cable reverse fly). */
+    private val homeVariant = setOf(1, 3, 6)
+    /**
+     * Which rep counter a set trains and uses: a lift done on different equipment at home gets its own (15 Dec: a
+     * shoulder press machine moves differently from the 3D Smith overhead press), so neither gym's sets blur the other's.
+     */
+    fun countKey(exerciseId: Int, gym: String) = if (gym == Place.HOME && exerciseId in homeVariant) 1000 + exerciseId else exerciseId
+
     fun isOneArm(ex: Exercise) = ex.id in oneArm
     fun isOneArm(exerciseId: Int) = exerciseId in oneArm
     fun group(ex: Exercise) = groups[ex.id] ?: Group.CORE

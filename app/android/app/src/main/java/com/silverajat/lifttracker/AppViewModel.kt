@@ -214,7 +214,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
         viewModelScope.launch(Dispatchers.Default) { runCatching { autoEndOff = checkAutoEnd(_model.value) } }
         // pod v2 sets now get their own fit: redo the model once with this version
-        if (prefs.getInt("model_v", 0) < 2) { prefs.edit().putInt("model_v", 2).apply(); retrain() }
+        // v3 (15 Dec): lifts on different equipment at home count with their own settings (Routines.countKey), so
+        // relearn once: the Singapore lifts then learn from Singapore sets only again
+        if (prefs.getInt("model_v", 0) < 3) { prefs.edit().putInt("model_v", 3).apply(); retrain() }
         viewModelScope.launch {
             // the pod's last status with when it came, for Settings (the app lets go of the pod outside the gym)
             pod.status.collect { st -> if (st != null) _podSeen.value = st to System.currentTimeMillis() }
@@ -502,7 +504,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             calibration = calibration,
         )
         _active.value = set
-        counter.reset(_model.value.params(ex.id, set.warmup && !calibration), Routines.isOneArm(ex) && !Routines.podSeesBothSides(ex.id), Routines.podSideFirst(ex.id))
+        counter.reset(_model.value.params(Routines.countKey(ex.id, _gym.value), set.warmup && !calibration), Routines.isOneArm(ex) && !Routines.podSeesBothSides(ex.id), Routines.podSideFirst(ex.id))
         halve = Routines.podSeesBothSides(ex.id)
         segments.clear()
         segmentReps = 0
@@ -764,7 +766,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         val d = raw.load(s.id, l.exerciseId, l.setNo) ?: return@mapNotNull null
                         val cut = RepCounter.side(d, hz, Routines.isOneArm(l.exerciseId), Routines.podSideFirst(l.exerciseId))
                         if (cut.size < hz) null
-                        else RepModel.Example(l.exerciseId, RepEngine.signals(cut, hz), l.reps, l.warmup && !l.calibration,
+                        else RepModel.Example(Routines.countKey(l.exerciseId, s.gym), RepEngine.signals(cut, hz), l.reps, l.warmup && !l.calibration,
                             newPod = s.startMs >= POD_V2_SINCE_MS)
                     }
                 }
@@ -791,7 +793,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val early = if (seen.has(key)) seen.getBoolean(key) else {
                 val d = raw.load(s.id, l.exerciseId, l.setNo)
                 val e = if (d == null || d.size < 4 * hz) false else {
-                    val p = m.params(l.exerciseId, l.warmup && !l.calibration)
+                    val p = m.params(Routines.countKey(l.exerciseId, s.gym), l.warmup && !l.calibration)
                     val end = SetEnd.replay(d, hz, p, step = 10)
                     end != null && (RepEngine.count(d.subList(0, end.cut), hz, p)?.reps ?: 0) < (RepEngine.count(d, hz, p)?.reps ?: 0)
                 }

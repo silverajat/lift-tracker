@@ -388,4 +388,13 @@ class MealPartsTest {
         assertEquals(1, Regex("\\(").findAll(f.name).count())
         assertTrue(f.name, f.name.startsWith("Dinner bowl (") && "130" in f.name)
     }
+
+    @Test fun homeEquipmentCountsSeparately() {
+        val r = com.silverajat.lifttracker.data.Routines
+        val home = com.silverajat.lifttracker.data.Place.HOME
+        val sg = com.silverajat.lifttracker.data.Place.SG
+        assertEquals(3, r.countKey(3, sg))
+        assertTrue(r.countKey(3, home) != 3 && r.countKey(1, home) != 1 && r.countKey(6, home) != 6)
+        assertEquals(2, r.countKey(2, home))   // the same upper back row at both gyms
+    }
 }
