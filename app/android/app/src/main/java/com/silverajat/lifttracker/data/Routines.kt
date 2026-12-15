@@ -104,8 +104,9 @@ object Routines {
     )
 
     /**
-     * The lower day at the current gym. At home (14-15 Dec): hanging leg raises for the reverse ab crunches, a standing
-     * calf raise on both legs for the single-leg one on the leg press, and the leg curl lying, not seated.
+     * The lower day at the current gym. At home (14-15 Dec): a standing calf raise on both legs for the single-leg one on
+     * the leg press, and the leg curl lying, not seated. (Hanging leg raises, id 30, were added and dropped the same
+     * morning; kept so the id is never reused.)
      */
     val lower: List<Exercise> get() = if (Place.gym == Place.HOME) lowerHome else lowerSg
 
@@ -134,7 +135,6 @@ object Routines {
     private val calfRaise = Exercise(31, Day.LOWER, "Calf raise", "Standing", emptyList())
     private val lowerHome: List<Exercise> = lowerSg.map {
         when (it.id) {
-            24 -> hangingLegRaise
             27 -> it.copy(detail = "Lying")
             28 -> calfRaise
             else -> it
