@@ -50,7 +50,8 @@ object Stats {
     fun series(m: Metric, ex: Exercise, sessions: List<Session>): List<Point> {
         val k = Strength.k(ex, sessions)
         val pts = mutableListOf<Point>()
-        value(m, ex.last, k)?.let { pts += Point("before", null, it, note(m, ex.last, k)) }
+        val seed = Routines.baseline(ex)
+        value(m, seed, k)?.let { pts += Point("before", null, it, note(m, seed, k)) }
         sessions.forEach { s ->
             val sets = s.sets.filter { it.exerciseId == ex.id }
                 .map { PlanSet(it.weight, it.reps, it.warmup, it.addons) }
@@ -74,7 +75,7 @@ object Stats {
     fun topSets(ex: Exercise, sessions: List<Session>): List<TopSet> {
         val k = Strength.k(ex, sessions)
         fun top(sets: List<PlanSet>, t: Long?) = sets.filter { !it.warmup }.maxByOrNull { oneRm(it.load, it.reps, k) }?.let { TopSet(t, it.load, it.reps, k) }
-        return listOfNotNull(top(ex.last, null)) + sessions.mapNotNull { s ->
+        return listOfNotNull(top(Routines.baseline(ex), null)) + sessions.mapNotNull { s ->
             top(s.sets.filter { it.exerciseId == ex.id }.map { PlanSet(it.weight, it.reps, it.warmup, it.addons) }, s.startMs)
         }
     }
@@ -89,7 +90,7 @@ object Stats {
     data class Record(val label: String, val value: String)
 
     fun records(ex: Exercise, sessions: List<Session>): List<Record> {
-        val all = ex.last + sessions.flatMap { s ->
+        val all = Routines.baseline(ex) + sessions.flatMap { s ->
             s.sets.filter { it.exerciseId == ex.id }.map { PlanSet(it.weight, it.reps, it.warmup, it.addons) }
         }
         val work = all.filter { !it.warmup }

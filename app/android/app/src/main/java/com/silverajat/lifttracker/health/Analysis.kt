@@ -415,7 +415,7 @@ object Analysis {
             val e1 = lastSets.maxOf { Stats.oneRm(it.load, it.reps, k) }
             val old = bySession.lastOrNull { it.first <= lastDate.minusDays(21) } ?: bySession.firstOrNull()?.takeIf { it.first < lastDate }
             val e1Then = old?.second?.maxOf { Stats.oneRm(it.load, it.reps, k) }
-                ?: Stats.value(com.silverajat.lifttracker.data.Metric.ONE_RM, ex.last, k)
+                ?: Stats.value(com.silverajat.lifttracker.data.Metric.ONE_RM, com.silverajat.lifttracker.data.Routines.baseline(ex), k)
             val top = (ex.last.filter { !it.warmup }.maxOfOrNull { it.reps } ?: 10).coerceAtLeast(8)
             val heaviest = lastSets.maxOf { it.weight }
             val atTop = lastSets.filter { it.weight == heaviest }

@@ -86,13 +86,16 @@ object Weekly {
             val ex = runCatching { Routines.byId(id) }.getOrNull() ?: return@mapNotNull null
             val k = Strength.kFor(id, sessions)
             fun e1(l: com.silverajat.lifttracker.data.SetLog) = Stats.oneRm(l.load, l.reps, k)
-            val nowSets = work(gW).filter { it.exerciseId == id }
+            // against the same gym only: the machines differ, so home weights aren't comparable with Singapore's (15 Dec)
+            val g = gW.last { s -> s.sets.any { it.exerciseId == id && !it.warmup } }.gym
+            val nowSets = work(gW.filter { it.gym == g }).filter { it.exerciseId == id }
             val top = nowSets.maxBy { e1(it) }
-            val before = gym.filter { dayOf(it.startMs) < start }.sortedBy { it.startMs }
+            val before = gym.filter { it.gym == g && dayOf(it.startMs) < start }.sortedBy { it.startMs }
             val beforeSets = work(before).filter { it.exerciseId == id }
             val lastBefore = before.lastOrNull { s -> s.sets.any { it.exerciseId == id && !it.warmup } }
                 ?.sets?.filter { it.exerciseId == id && !it.warmup }?.maxBy { e1(it) }
-            val baseline = ex.last.filter { !it.warmup }.maxOfOrNull { Stats.oneRm(it.load, it.reps, k) }
+            val baseline = (if (g == com.silverajat.lifttracker.data.Place.SG) ex.last else emptyList())
+                .filter { !it.warmup }.maxOfOrNull { Stats.oneRm(it.load, it.reps, k) }
             val bestBefore = listOfNotNull(beforeSets.maxOfOrNull { e1(it) }, baseline).maxOrNull()
             val wasE1 = lastBefore?.let { e1(it) } ?: baseline
             Lift(ex.name, "${Stats.fmt(top.load)}×${top.reps}",

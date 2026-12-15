@@ -177,6 +177,13 @@ object Routines {
         in arms -> 90
         else -> 120
     }
+    /**
+     * The routine's own numbers as a lift's "before" point: they're Singapore's, so at home there's none and charts,
+     * records and the weekly report compare home lifts with home lifts only (15 Dec). (The first session at home
+     * still starts from them: see AppViewModel.lastTime.)
+     */
+    fun baseline(ex: Exercise): List<PlanSet> = if (Place.gym == Place.SG) ex.last else emptyList()
+
     fun isOneArm(ex: Exercise) = ex.id in oneArm
     fun isOneArm(exerciseId: Int) = exerciseId in oneArm
     fun group(ex: Exercise) = groups[ex.id] ?: Group.CORE

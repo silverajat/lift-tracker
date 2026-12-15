@@ -56,7 +56,7 @@ object Strength {
 
     /** k for one exercise, learned from its sessions. */
     fun k(ex: Exercise, sessions: List<Session>): Double {
-        val tops = (listOf(ex.last) + sessions.sortedBy { it.startMs }.map { s ->
+        val tops = (listOf(Routines.baseline(ex)) + sessions.sortedBy { it.startMs }.map { s ->
             s.sets.filter { it.exerciseId == ex.id }.map { PlanSet(it.weight, it.reps, it.warmup, it.addons) }
         }).mapNotNull { sets -> sets.filter { !it.warmup }.maxByOrNull { oneRm(it.load, it.reps, kind(ex.id).prior) }?.let { it.load to it.reps } }
         return fit(kind(ex.id).prior, tops)
