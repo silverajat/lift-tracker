@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -465,9 +466,11 @@ private fun EntryDialog(e: MealEntry, onDismiss: () -> Unit, hub: HubViewModel) 
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = C.Surface,
-        title = { Text(e.name, style = MaterialTheme.typography.titleMedium) },
+        title = { Text(e.name, style = MaterialTheme.typography.titleMedium, maxLines = 3) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            // scrolls: the dinner bowl has nine parts, which squashed the last rows (15 Dec)
+            Column(Modifier.heightIn(max = 460.dp).verticalScroll(androidx.compose.foundation.rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Eaten at", color = C.Muted, modifier = Modifier.weight(1f))
                     Text("%d:%02d".format(hour, minute), style = MaterialTheme.typography.headlineSmall.merge(Tnum),

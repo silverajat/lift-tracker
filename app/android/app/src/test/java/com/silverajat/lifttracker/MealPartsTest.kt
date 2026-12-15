@@ -379,4 +379,13 @@ class MealPartsTest {
             assertEquals(aim.toDouble(), log.sumOf { it.macros.kcal } + plan.sumOf { it.food.macros.kcal }, 60.0)
         } finally { m.home = false; fuel.set(emptyMap()) }
     }
+
+    @Test fun aTrimmedDishKeepsAShortName() {
+        // trimmed 5 g at a time, the dinner bowl's name says its amounts once, not once per step
+        val b = Foods.get("home_bowl")
+        var f = b
+        for (g in listOf(145.0, 140.0, 135.0, 130.0)) f = Foods.withAmounts(f, f.amounts + ("ubi" to g))
+        assertEquals(1, Regex("\\(").findAll(f.name).count())
+        assertTrue(f.name, f.name.startsWith("Dinner bowl (") && "130" in f.name)
+    }
 }

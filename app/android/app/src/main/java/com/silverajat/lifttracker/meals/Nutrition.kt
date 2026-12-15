@@ -179,7 +179,10 @@ object Foods {
                         else -> "${n(v)} ${p.label.lowercase()}"
                     }
                 }
-                f.name.substringBefore(":") + (if (diff.isEmpty()) ": " + f.name.substringAfter(":").trim() else " (${diff.joinToString(", ")})")
+                // from the dish as listed, not [f]'s own name: an already-changed dish (a trim 5 g at a time) kept
+                // adding its amounts to the name (15 Dec)
+                val listed = byId[f.id]?.name ?: f.name
+                listed.substringBefore(":") + (if (diff.isEmpty()) ": " + listed.substringAfter(":").trim() else " (${diff.joinToString(", ")})")
             }
             else f.name.substringBeforeLast(",") + ", ${n(a.values.first())} ${parts.first().unit}"
         return f.copy(name = name, macros = m, parts = parts, amounts = a)
