@@ -216,7 +216,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         // pod v2 sets now get their own fit: redo the model once with this version
         // v3 (15 Dec): lifts on different equipment at home count with their own settings (Routines.countKey), so
         // relearn once: the Singapore lifts then learn from Singapore sets only again
-        if (prefs.getInt("model_v", 0) < 3) { prefs.edit().putInt("model_v", 3).apply(); retrain() }
+        if (prefs.getInt("model_v", 0) < 4) { prefs.edit().putInt("model_v", 4).apply(); retrain() }
         viewModelScope.launch {
             // the pod's last status with when it came, for Settings (the app lets go of the pod outside the gym)
             pod.status.collect { st -> if (st != null) _podSeen.value = st to System.currentTimeMillis() }
