@@ -55,7 +55,6 @@ class HubViewModel(app: Application) : AndroidViewModel(app) {
     private val _planHome = MutableStateFlow(prefs.getBoolean("plan_home", false).also {
         com.silverajat.lifttracker.meals.MealPlan.home = it
         com.silverajat.lifttracker.meals.MealPlan.loadPlaces(prefs.getString("plan_places", null), it)
-        com.silverajat.lifttracker.health.Energy.hold = com.silverajat.lifttracker.health.Energy.GUT_HOLD
         com.silverajat.lifttracker.data.Place.gym = if (it) "home" else "sg"
     })
     /** Meal plan: at home in Indonesia (vegetarian) instead of Singapore. */
