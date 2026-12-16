@@ -208,6 +208,7 @@ object InsightEngine {
         prefs.getBoolean("plan_home", false).let {
             com.silverajat.lifttracker.meals.MealPlan.home = it
             com.silverajat.lifttracker.meals.MealPlan.loadPlaces(prefs.getString("plan_places", null), it)
+            com.silverajat.lifttracker.health.Energy.hold = com.silverajat.lifttracker.health.Energy.GUT_HOLD
             com.silverajat.lifttracker.data.Place.gym = if (it) com.silverajat.lifttracker.data.Place.HOME else com.silverajat.lifttracker.data.Place.SG
         }
         val hrMax = prefs.getInt("hr_max", Scores.DEFAULT_HR_MAX)

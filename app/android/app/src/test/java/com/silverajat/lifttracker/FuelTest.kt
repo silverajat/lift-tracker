@@ -152,4 +152,12 @@ class FuelTest {
         assertTrue(nets.toString(), nets.drop(2).all { it >= -Energy.MAX_DEFICIT - 1 })
         assertEquals(0.0, nets.sum().toDouble(), 30.0)
     }
+
+    @Test fun onHoldTheWeightRangeDoesntSteer() {
+        try {
+            Energy.hold = Energy.Hold(tue.minusDays(20), tue.minusDays(1), tue.plusDays(7))
+            assertEquals(0, gap(result(emptyMap(), trend = 58.0)))
+        } finally { Energy.hold = null }
+        assertEquals(-Energy.MAX_DEFICIT.toInt(), gap(result(emptyMap(), trend = 58.0)))
+    }
 }

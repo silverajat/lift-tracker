@@ -180,7 +180,10 @@ fun WeightDetail(weights: List<WeightEntry>, goalKgPerWeek: Double, onBack: () -
                             }
                             // the meal plan already does the correcting: say what it's doing, not what you should change
                             val nudge = com.silverajat.lifttracker.health.Energy.rangeNudge(now.trend).roundToInt()
+                            val held = com.silverajat.lifttracker.health.Energy.hold?.takeIf { com.silverajat.lifttracker.health.Energy.holding(java.time.LocalDate.now()) }
                             Text(when {
+                                held != null -> "Trend %.1f kg: the scale is on hold until %s, so the meal plan keeps you at maintenance."
+                                    .format(now.trend, held.until.format(java.time.format.DateTimeFormatter.ofPattern("d MMM")))
                                 abs(nudge) < 25 -> "Trend %.1f kg: the meal plan holds you here.".format(now.trend)
                                 nudge < 0 -> "Trend %.1f kg: the meal plan is about %d kcal a day lighter until you're back to 57.0.".format(now.trend, -nudge)
                                 else -> "Trend %.1f kg: the meal plan is about %d kcal a day bigger until you're back to 57.0.".format(now.trend, nudge)

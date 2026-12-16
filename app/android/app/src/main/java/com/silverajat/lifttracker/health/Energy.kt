@@ -53,6 +53,18 @@ object Energy {
         return (eaten - storedPerDay).roundToInt()
     }
 
+    /**
+     * A hold on the scale: through [until], burn is matched to the scale as it stood before [scaleBefore], and from
+     * [from] on the weight range doesn't steer. 16 Dec: three weeks of loose stools and bloating since 28 Nov put
+     * ~1.5 kg on the scale that's likely gut contents and water; read as fat, it cut the burn estimate and steered food
+     * down while he was already eating at or under maintenance. After [until] the scale counts again as usual.
+     */
+    data class Hold(val scaleBefore: LocalDate, val from: LocalDate, val until: LocalDate)
+    val GUT_HOLD = Hold(LocalDate.of(2026, 11, 28), LocalDate.of(2026, 12, 16), LocalDate.of(2026, 12, 30))
+    /** Set by the app ([GUT_HOLD]); none in tests. */
+    @Volatile var hold: Hold? = null
+    fun holding(d: LocalDate) = hold?.let { d >= it.from && d <= it.until } == true
+
     const val KCAL_PER_KG = 7700.0          // ~3,500 kcal/lb; early on, water and glycogen make it lower
     const val MIN_LOGGED = 1200.0
     private const val SCALE_SD = 0.6        // kg, day-to-day water/food/gut swing
@@ -116,7 +128,7 @@ object Energy {
             // the range steers the weight trend you see (WeightTrend, passed in by the app); the model's own trend if not
             val trend = trendOf?.invoke(d)
                 ?: if (d == today) e.trendKg else (e.days.firstOrNull { it.date == d } ?: e.days.lastOrNull { it.date < d })?.trendKg
-            val nudge = rangeNudge(trend)
+            val nudge = if (holding(d)) 0.0 else rangeNudge(trend)
             val pb = plannedBurn(e, fitbit, d, today, nowMin)
             // the aim the plan can actually serve: past the most it can trim or add, the rest isn't owed again the next
             // day (12 Dec final review: at the trim floor "owed" wound up to its cap on a day that was eaten as planned)
@@ -346,8 +358,11 @@ object Energy {
         // scaled so the last 4 weeks average exactly that. The filter's k moves slowly and is held to 0.8-1.25, so on
         // its own it could leave the daily nets hundreds of kcal off what the scale shows, for weeks.
         val trendNow = if (first != null) w else null
-        val maint = maintenance(out, trendNow)
-        val win = out.takeLast(28).map { it.fitbit ?: typicalFitbit }
+        // on hold (see [hold]): matched to the scale as it stood before the jump
+        val h = hold?.takeIf { today >= it.from && today <= it.until }
+        val base = if (h != null) out.filter { it.date < h.scaleBefore } else out
+        val maint = maintenance(base, if (h != null) base.lastOrNull { it.trendKg != null }?.trendKg else trendNow)
+        val win = base.takeLast(28).map { it.fitbit ?: typicalFitbit }
         val anchor = maint?.let { m -> win.takeIf { it.size >= 14 }?.average()?.let { (m / it).coerceIn(0.5, 1.3) } }
         val kEff = anchor ?: kk
         val days = if (anchor == null) out else out.map { d ->
