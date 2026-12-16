@@ -149,8 +149,7 @@ fun LazyListScope.netItems(a: Analysis.Result?, todayEntries: List<MealEntry>, g
                     }, color = if (abs(diff) <= 200) Recover else Yellow, style = MaterialTheme.typography.bodyMedium)
                 }
                 Text(
-                    if (e.scaleSet && Energy.holding(LocalDate.now())) "Burn matched to your scale before 28 Nov (on hold until 30 Dec): about ${"%,d".format(e.maintenance)} kcal a day."
-                    else if (e.scaleSet) "Burn matched to your scale: about ${"%,d".format(e.maintenance)} kcal a day on average."
+                    if (e.scaleSet) "Burn matched to your scale: about ${"%,d".format(e.maintenance)} kcal a day on average."
                     else if (e.confidence >= 30) "Your Fitbit's burn runs ~${abs(e.fitbitOffPct)}% ${if (e.fitbitOffPct >= 0) "high" else "low"}: corrected using your weight."
                     else "Fitbit correction still learning.",
                     style = MaterialTheme.typography.bodyMedium,

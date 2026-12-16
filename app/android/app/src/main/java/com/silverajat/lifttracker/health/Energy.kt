@@ -54,10 +54,11 @@ object Energy {
     }
 
     /**
-     * A hold on the scale: through [until], burn is matched to the scale as it stood before [scaleBefore], and from
-     * [from] on the weight range doesn't steer. 16 Dec: three weeks of loose stools and bloating since 28 Nov put
-     * ~1.5 kg on the scale that's likely gut contents and water; read as fat, it cut the burn estimate and steered food
-     * down while he was already eating at or under maintenance. After [until] the scale counts again as usual.
+     * A hold on the weight range: from [from] through [until] the plan doesn't steer the trend to the middle of the
+     * range. 16 Dec: three weeks of loose stools and bloating since 28 Nov put ~1.5 kg on the scale that's likely gut
+     * contents and water, and steering against it took the full 250 a day. (Matching burn to the scale before 28 Nov
+     * was tried the same day and dropped: that stretch was more active, so it read the weeks since as big deficits and
+     * set a 2,885 aim.) [scaleBefore]: when the jump began, for reference. After [until] the range steers as usual.
      */
     data class Hold(val scaleBefore: LocalDate, val from: LocalDate, val until: LocalDate)
     val GUT_HOLD = Hold(LocalDate.of(2026, 11, 28), LocalDate.of(2026, 12, 16), LocalDate.of(2026, 12, 30))
@@ -358,11 +359,8 @@ object Energy {
         // scaled so the last 4 weeks average exactly that. The filter's k moves slowly and is held to 0.8-1.25, so on
         // its own it could leave the daily nets hundreds of kcal off what the scale shows, for weeks.
         val trendNow = if (first != null) w else null
-        // on hold (see [hold]): matched to the scale as it stood before the jump
-        val h = hold?.takeIf { today >= it.from && today <= it.until }
-        val base = if (h != null) out.filter { it.date < h.scaleBefore } else out
-        val maint = maintenance(base, if (h != null) base.lastOrNull { it.trendKg != null }?.trendKg else trendNow)
-        val win = base.takeLast(28).map { it.fitbit ?: typicalFitbit }
+        val maint = maintenance(out, trendNow)
+        val win = out.takeLast(28).map { it.fitbit ?: typicalFitbit }
         val anchor = maint?.let { m -> win.takeIf { it.size >= 14 }?.average()?.let { (m / it).coerceIn(0.5, 1.3) } }
         val kEff = anchor ?: kk
         val days = if (anchor == null) out else out.map { d ->
