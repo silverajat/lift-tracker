@@ -188,7 +188,10 @@ fun WeightDetail(weights: List<WeightEntry>, goalKgPerWeek: Double, onBack: () -
                             val nudge = com.silverajat.lifttracker.health.Energy.rangeNudge(steered).roundToInt()
                             val held = com.silverajat.lifttracker.health.Energy.hold?.takeIf { com.silverajat.lifttracker.health.Energy.holding(java.time.LocalDate.now()) }
                             if (abs(water) >= 0.1) com.silverajat.lifttracker.health.WaterSteps.current.lastOrNull { it.date <= today }?.let { st ->
-                                Text("%+.1f kg is water since %s, not fat".format(water, st.date.format(wFmt)), style = MaterialTheme.typography.bodyLarge)
+                                Text(if (today <= st.until) "%+.1f kg is water since %s, not fat. Still there after %s, it counts as real by %s."
+                                        .format(water, st.date.format(wFmt), st.until.format(wFmt), st.realBy.format(wFmt))
+                                    else "%+.1f kg still counted as water: it counts as real by %s.".format(water, st.realBy.format(wFmt)),
+                                    style = MaterialTheme.typography.bodyLarge)
                             }
                             Text(when {
                                 held != null -> "$label: on hold until %s, the meal plan doesn't steer it, so it keeps you at maintenance."

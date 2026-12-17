@@ -211,4 +211,16 @@ class FuelTest {
         assertEquals(flat.maintenance!!.toDouble(), jump.maintenance!!.toDouble(), 100.0)
         assertEquals(flat.trendKg!!, jump.trendKg!!, 0.15)
     }
+
+    @Test fun waterThatStaysCountsAsRealAfterFourWeeks() {
+        val w = scale(90) { if (it < 30) 56.8 else 57.7 }
+        val steps = Water.detect(w, ate(90))
+        assertEquals(steps.toString(), 1, steps.size)
+        val s = steps[0]
+        assertTrue(Water.waterOn(w, s.until, steps) > 0.6)
+        val mid = Water.waterOn(w, s.until.plusDays(7), steps)
+        assertTrue("$mid", mid in 0.2..0.6)
+        assertEquals(0.0, Water.waterOn(w, s.realBy, steps), 0.01)
+        assertEquals(0.0, Water.waterOn(w, wStart.plusDays(89), steps), 0.01)
+    }
 }

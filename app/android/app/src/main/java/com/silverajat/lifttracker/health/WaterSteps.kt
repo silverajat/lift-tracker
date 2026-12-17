@@ -17,20 +17,29 @@ import kotlin.math.abs
  * isn't read as fat burned either.
  *
  * The water is taken back out as the scale returns to where it was before the jump, so water that leaves slowly isn't
- * read as fat lost. At most one jump every 2 weeks, and never more than 1.5 kg of water in all.
+ * read as fat lost. At most one jump every 2 weeks, and never more than 1.5 kg of water in all. Water that hasn't come
+ * off after 4 weeks is counted as real over the next 2 (17 Dec: so it can't stay "water" for good).
  *
  * Tuned on simulated weigh-ins (±0.3-0.4 kg a day): a flat weight gets a false jump in ~1-6% of 60-day stretches, a
  * 0.9 kg jump is found at about its size ~85% of the time, and one eaten (7,000 kcal over) isn't called water.
  */
 object WaterSteps {
     /** From [date] on, [kg] of the scale (+ above, - below) is water; [base]: the scale's level before the jump. */
-    data class Step(val date: LocalDate, val kg: Double, val base: Double)
+    data class Step(val date: LocalDate, val kg: Double, val base: Double) {
+        /** Water doesn't stay for good: still there after [until], it's counted as real, a bit more each day, fully by [realBy]. */
+        val until: LocalDate get() = date.plusDays(HOLD_DAYS)
+        val realBy: LocalDate get() = until.plusDays(FADE_DAYS)
+    }
 
     const val MIN_KG = 0.6
     private const val WINDOW = 10L
     private const val NEED = 6
     private const val STAYS = 0.7
     private const val MAX_KG = 1.5
+    /** Gut contents and water from a salty or upset spell come off within days to a few weeks; 4 weeks on, it's likely real. */
+    const val HOLD_DAYS = 28L
+    /** Then it's counted as real over 2 weeks, so the plan doesn't change overnight. */
+    const val FADE_DAYS = 14L
 
     /** The jumps the last analysis found (for the weight screen); set by the app. */
     @Volatile var current: List<Step> = emptyList()
@@ -96,7 +105,8 @@ object WaterSteps {
 
     private fun offset(steps: List<Step>, t: LocalDate, nearKg: Double) = steps.filter { t >= it.date }.sumOf { s ->
         val back = nearKg - s.base
-        if (s.kg > 0) minOf(s.kg, maxOf(0.0, back)) else maxOf(s.kg, minOf(0.0, back))
+        val left = if (t <= s.until) 1.0 else (1.0 - DAYS.between(s.until, t).toDouble() / FADE_DAYS).coerceAtLeast(0.0)
+        left * if (s.kg > 0) minOf(s.kg, maxOf(0.0, back)) else maxOf(s.kg, minOf(0.0, back))
     }
 
     /** Least squares y = a + b·x + s·[x ≥ 0]: the jump s, with the slope fitted across it. */
