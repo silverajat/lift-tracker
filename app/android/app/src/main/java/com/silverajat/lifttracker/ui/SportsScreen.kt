@@ -482,15 +482,25 @@ fun RunDetail(r: Activity, item: ActivityItem?, onBack: () -> Unit, onDelete: ()
                 Column {
                     Text("Splits", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(start = 4.dp, bottom = 10.dp))
                     Card(Modifier.fillMaxWidth()) {
-                        val fastest = r.splitsS.min(); val slowest = r.splitsS.max()
+                        // a split is recorded at each full km, so the last stretch (a 5.00 km run that stopped a few
+                        // metres short, or the 0.6 km past the last full km) is the time left over (17 Dec)
+                        val restKm = (r.distanceKm ?: 0.0) - r.splitsS.size
+                        val restS = r.durationS - r.splitsS.sum()
+                        // label, time shown, pace per km (bars and the fastest compare paces)
+                        val rows = r.splitsS.mapIndexed { i, s -> Triple("${i + 1}", s, s.toDouble()) } +
+                            (if (restKm >= 0.05 && restS > 0) listOf(Triple(
+                                if (restKm >= 0.95) "${r.splitsS.size + 1}" else "%.2f km".format(restKm), restS, restS / restKm.coerceAtMost(1.0)))
+                            else emptyList())
+                        val fastest = rows.minOf { it.third }; val slowest = rows.maxOf { it.third }
+                        val labelW = if (rows.any { it.first.endsWith("km") }) 64.dp else 28.dp
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            r.splitsS.forEachIndexed { i, s ->
+                            rows.forEach { (label, s, pace) ->
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text("${i + 1}", style = MaterialTheme.typography.titleSmall, modifier = Modifier.width(28.dp))
+                                    Text(label, style = MaterialTheme.typography.titleSmall, modifier = Modifier.width(labelW))
                                     Box(Modifier.weight(1f).height(14.dp)) {
-                                        val frac = 0.45f + 0.55f * (if (slowest == fastest) 1f else (slowest - s).toFloat() / (slowest - fastest))
+                                        val frac = 0.45f + 0.55f * (if (slowest == fastest) 1f else ((slowest - pace) / (slowest - fastest)).toFloat())
                                         Box(Modifier.fillMaxWidth(frac).height(14.dp).clip(RoundedCornerShape(4.dp))
-                                            .background(if (s == fastest) Plate.Green else Plate.Blue))
+                                            .background(if (pace == fastest) Plate.Green else Plate.Blue))
                                     }
                                     Text(ActivityLog.clock(s), style = MaterialTheme.typography.titleSmall.merge(Tnum), modifier = Modifier.width(64.dp).padding(start = 10.dp))
                                 }
