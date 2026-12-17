@@ -117,6 +117,11 @@ object Foods {
         "makhana" to one("g", "Makhana", "g", 30.0, g100(347.0, 9.7, 76.9, 0.1, 14.7) * 30.0),
         // rolled oats (USDA): 379 / 13.2 / 67.7 / 6.5 / 10.1 per 100 g; in the yoghurt bowl at home, for the Weet-Bix
         "oats" to one("g", "Rolled oats", "g", 30.0, g100(379.0, 13.2, 67.7, 6.5, 10.1) * 30.0),
+        // FairPrice Rolled Oats 1 kg ($4.80), label per 100 g: 388 kcal, 14.5 g protein, 60.4 g carbs, 7.7 g fat, 8.5 g
+        // fibre; in the Singapore yoghurt bowl from 17 Dec, for the Weet-Bix
+        "oats_fp" to one("g", "FairPrice rolled oats", "g", 30.0, g100(388.0, 14.5, 60.4, 7.7, 8.5) * 30.0),
+        // added to the 9 PM bowl after an active day (ActivityFuel), from 17 Dec
+        "oats_fp_extra" to one("g", "FairPrice rolled oats", "g", 30.0, g100(388.0, 14.5, 60.4, 7.7, 8.5) * 30.0),
         // Greenfields blueberry yoghurt, his label (14 Dec): 140 kcal, 3 g protein, 22 g carbs, 4 g fat, 4 g fibre per 120 g
         "yoghurt_plain" to one("g", "Greenfields blueberry yoghurt", "g", 125.0, g100(116.67, 2.5, 18.33, 3.33, 3.33) * 125.0),
         "mixed_rice" to mixedRice(false),
@@ -257,6 +262,8 @@ object Foods {
         Food("home_bread", "Sari Roti bread, 1 slice (37 g)", Macros(100.0, 3.0, 17.5, 1.5, 2.5), "label"),
         Food("makhana", "Makhana (fox nuts), 30 g", Macros.ZERO, "ICMR"),
         Food("oats", "Rolled oats, 30 g", Macros.ZERO),
+        Food("oats_fp", "FairPrice rolled oats stirred in, 30 g", Macros.ZERO, "label"),
+        Food("oats_fp_extra", "More oats in the bowl, 30 g", Macros.ZERO, "label"),
         Food("yoghurt_plain", "Greenfields blueberry yoghurt, 125 g", Macros.ZERO),
         Food("apple", "Apple, 150 g", Macros(78.0, 0.4, 20.7, 0.3, 3.6)),
         Food("orange", "Orange, 150 g", Macros(70.0, 1.4, 17.7, 0.2, 3.6)),
@@ -549,8 +556,9 @@ object MealPlan {
      * steps (10 g of Weet-Bix instead of 30), counted ones (a banana, a roti) come or go whole, so it lands within about
      * 50 kcal; what's left over is picked up the next days.
      * Coconut water always stays.
-     *  - Singapore, less: afternoon Weet-Bix, then afternoon honey, the afternoon bread, the Weet-Bix in the 9 PM bowl,
-     *    then breakfast honey (up to ~-410). More: chicken rice for mixed rice (~+140), up to 60 g more Weet-Bix in the
+     *  - Singapore, less: afternoon makhana (Weet-Bix before 17 Dec), then afternoon honey, the afternoon bread, the
+     *    oats (Weet-Bix) in the 9 PM bowl, then breakfast honey (up to ~-410). More: chicken rice for mixed rice (~+140),
+     *    up to 60 g more oats (Weet-Bix) in the
      *    bowl, another banana and another slice of bread with honey in the afternoon, then extra rice at dinner
      *    (up to ~+790, for a sport-heavy term).
      *  - Home, less: breakfast honey, the breakfast bread, sweet potato down to 50 g, makhana, then dinner rice down
@@ -646,24 +654,32 @@ object MealPlan {
             drop(Slot.BREAKFAST, "home_bread")
         } else {
             if (g >= 0.75 * (kcal("chicken_rice") - kcal("mixed_rice"))) swap("mixed_rice", "chicken_rice")
-            more("weetbix_extra", "g", 60.0, Slot.YOGHURT, "weetbix_bowl")
+            // from 17 Dec: makhana in the afternoon for the Weet-Bix, oats in the bowl (days before keep their plan)
+            if (out.any { it.food.id == "weetbix_bowl" }) more("weetbix_extra", "g", 60.0, Slot.YOGHURT, "weetbix_bowl")
+            else more("oats_fp_extra", "g", 60.0, Slot.YOGHURT, "oats_fp")
             one("banana_extra", Slot.SNACK)
             one("bread_honey_extra", Slot.SNACK)
             one("rice_extra", Slot.DINNER)
             less(Slot.SNACK, "weetbix", "g")
+            less(Slot.SNACK, "makhana", "g")
             less(Slot.SNACK, "honey15", "g")
             drop(Slot.SNACK, "bread")
             less(Slot.YOGHURT, "weetbix_bowl", "g")
+            less(Slot.YOGHURT, "oats_fp", "g")
             less(Slot.BREAKFAST, "honey20", "g")
         }
         return out
     }
+
+    /** Singapore, from 17 Dec: 30 g makhana in the afternoon and 30 g FairPrice rolled oats in the 9 PM bowl, for the Weet-Bix. */
+    val OATS_FROM: LocalDate = LocalDate.of(2026, 12, 17)
 
     private fun baseDay(date: LocalDate, home: Boolean): List<PlannedItem> {
         if (home) return homeDay(date)
         val d = date.dayOfWeek
         val (lunch, dinner) = mains(d, h = false)
         val fruits = fruit(d)
+        val oats = date >= OATS_FROM
         return buildList {
             add(PlannedItem(Slot.BREAKFAST, Foods.get("coconut_water")))
             add(PlannedItem(Slot.BREAKFAST, Foods.get("bread")))
@@ -674,9 +690,9 @@ object MealPlan {
             add(PlannedItem(Slot.LUNCH, lunch))
             add(PlannedItem(Slot.SNACK, Foods.get("bread")))
             add(PlannedItem(Slot.SNACK, Foods.get("honey15")))
-            add(PlannedItem(Slot.SNACK, Foods.get("weetbix")))
+            add(PlannedItem(Slot.SNACK, Foods.get(if (oats) "makhana" else "weetbix")))
             add(PlannedItem(Slot.DINNER, dinner))
-            add(PlannedItem(Slot.YOGHURT, Foods.get("weetbix_bowl")))
+            add(PlannedItem(Slot.YOGHURT, Foods.get(if (oats) "oats_fp" else "weetbix_bowl")))
             add(PlannedItem(Slot.YOGHURT, Foods.get("yoghurt")))
             fruits.forEachIndexed { i, f -> add(PlannedItem(Slot.YOGHURT, f, optional = i > 0)) }
             add(PlannedItem(Slot.SUPPLEMENTS, Foods.get("sleep_tea")))
@@ -712,8 +728,8 @@ object MealPlan {
         Post-workout: ${Foods.get("shake").amounts["whey"]?.toInt() ?: 32} g Optimum Nutrition Gold Standard Whey (Mocha Cappuccino) + 3 g creatine in 100 ml Marigold HL Green + 100 ml NutriSoy No Sugar Added (~32 g protein, ~4.8 g fat). Measure everything.
         Mains: (1) Salad bowl: citrus-lime chicken breast, Japanese roasted sesame dressing (ask for less), brown rice + broccoli, chickpeas + edamame + egg (carrot instead of egg on Tue/Thu). (2) Steamed chicken rice set + extra skinless chicken (ask for breast), extra rice, bok choy, half a boiled egg. (3) Mixed rice: rice, 2 portions curry chicken, tofu, egg, cabbage or broccoli.
         Rotation: Mon-Fri salad + mixed rice; Sat and Sun mixed rice twice. On days he plays sport (football, badminton, a run, swim or ride of 30+ min, from the Fitbit or logged), one mixed rice becomes chicken rice with extras for the carbs; gym days stay mixed rice (set 30 Nov). Salad is usually weekday lunch and should be early (shop may close); order flexible.
-        Afternoon snack: 1 slice bread with 15 g honey, weighed (6 Dec; before that 25 g black cherry spread from 2 Dec, and 10 g peanut butter + 10 g honey before that), 30 g Weet-Bix Original on its own, weighed (added 28 Nov; 106 kcal, 3.7 g protein, 19.8 g carbs, 0.4 g fat, 3.9 g fibre).
-        9 PM yoghurt bowl: 30 g Weet-Bix Original crushed in, weighed, just before eating (replaced the 50 g Red Tractor protein clusters on 28 Nov, which had 10 g fat) + 125 g Marigold mixed berries non-fat yoghurt + fruit (Mon 2 kiwis, Tue 125 g blueberries, Wed 1 cup apple/orange/guava, Thu 2 kiwis, Fri 125 g blueberries, Sat 1 cup guava, Sun 1 cup mango).
+        Afternoon snack: 1 slice bread with 15 g honey, weighed (6 Dec; before that 25 g black cherry spread from 2 Dec, and 10 g peanut butter + 10 g honey before that), 30 g makhana (fox nuts), plain or dry-roasted, weighed (from 17 Dec, for 30 g Weet-Bix Original that was there from 28 Nov; ~104 kcal, 2.9 g protein, 23 g carbs, 0 g fat, 4.4 g fibre).
+        9 PM yoghurt bowl: 30 g FairPrice Rolled Oats stirred in, weighed (from 17 Dec, for 30 g Weet-Bix Original crushed in from 28 Nov, which had replaced 50 g Red Tractor protein clusters with 10 g fat; label per 100 g: 388 kcal, 14.5 g protein, 60.4 g carbs, 7.7 g fat, 8.5 g fibre, so 30 g = ~116 kcal, 4.4 g protein) + 125 g Marigold mixed berries non-fat yoghurt + fruit (Mon 2 kiwis, Tue 125 g blueberries, Wed 1 cup apple/orange/guava, Thu 2 kiwis, Fri 125 g blueberries, Sat 1 cup guava, Sun 1 cup mango).
         10 PM supplements: NOW L-OptiZinc 30 mg, NOW magnesium glycinate 200 mg, NOW D3/K2 1,000 IU + 45 mcg, NOW Ultra Omega-3 500 mg EPA + 250 mg DHA.
         No psyllium (stopped 12 Dec). Honey 35 g/day (20 g breakfast, 15 g afternoon). No peanut butter since 2 Dec. Twinings Sleep tea (camomile, passionflower, caffeine-free) every night with the 10 PM supplements, from 2 Dec. Coconut water 250 ml on waking.
         Going out: Meiji 30 g protein drink, skip afternoon snack, enjoy dessert. Lab days: no unnecessary snacking, konjac jelly if needed, no candy or gum.

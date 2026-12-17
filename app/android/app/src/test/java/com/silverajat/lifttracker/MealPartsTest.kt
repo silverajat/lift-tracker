@@ -399,4 +399,35 @@ class MealPartsTest {
         assertTrue(r.countKey(2, home) != 2 && r.countKey(8, home) != 8 && r.countKey(4, home) != 4)
         assertEquals(21, r.countKey(21, home))
     }
+
+    @Test fun singaporeFrom17DecHasMakhanaAndOats() {
+        val m = com.silverajat.lifttracker.meals.MealPlan
+        val fuel = com.silverajat.lifttracker.meals.ActivityFuel
+        val d = java.time.LocalDate.of(2027, 1, 19)   // a Tuesday back in Singapore
+        try {
+            m.home = false; m.places = emptyMap()
+            val day = m.day(d)
+            assertTrue(day.toString(), day.none { it.food.id.startsWith("weetbix") })
+            assertTrue(day.any { it.slot == slot("SNACK") && it.food.id == "makhana" })
+            assertTrue(day.any { it.slot == slot("SNACK") && it.food.id == "bread" } && day.any { it.slot == slot("SNACK") && it.food.id == "honey15" })
+            assertTrue(day.any { it.slot == slot("YOGHURT") && it.food.id == "oats_fp" })
+            assertEquals(116.4, Foods.get("oats_fp").macros.kcal, 0.5)
+            assertEquals(4.35, Foods.get("oats_fp").macros.protein, 0.05)
+            // the day before the switch keeps Weet-Bix
+            assertEquals(2, m.day(java.time.LocalDate.of(2026, 12, 15)).count { it.food.id.startsWith("weetbix") })
+            val base = m.plannedTotal(d).kcal
+            // a bigger day: more oats in the bowl
+            fuel.set(mapOf(d to (base + 300).toInt()))
+            assertTrue(m.day(d).any { it.slot == slot("YOGHURT") && it.food.id == "oats_fp_extra" })
+            assertEquals(300.0, m.plannedTotal(d).kcal - base, 60.0)
+            // a little lighter: some makhana comes off first, the bread stays
+            fuel.set(mapOf(d to (base - 50).toInt()))
+            val trim = m.day(d).single { it.slot == slot("SNACK") && it.food.id == "makhana" }
+            assertEquals(15.0, trim.food.amounts.getValue("g"), 0.01)
+            assertEquals(-50.0, m.plannedTotal(d).kcal - base, 15.0)
+            fuel.set(mapOf(d to (base - 250).toInt()))
+            val small = m.day(d)
+            assertTrue(small.none { it.food.id == "makhana" } && small.any { it.food.id == "coconut_water" })
+        } finally { m.home = false; m.places = emptyMap(); fuel.set(emptyMap()) }
+    }
 }
