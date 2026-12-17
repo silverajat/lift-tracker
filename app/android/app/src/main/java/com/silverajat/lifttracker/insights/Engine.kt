@@ -251,7 +251,7 @@ object InsightEngine {
             // the plan in notifications matches the app's (activity-matched maintenance)
             com.silverajat.lifttracker.meals.ActivityFuel.set(
                 com.silverajat.lifttracker.health.Energy.planGaps(a.energy, today, planRange = { com.silverajat.lifttracker.meals.MealPlan.range(it) },
-                    trendOf = com.silverajat.lifttracker.health.WeightTrend.points(w.sortedBy { it.date }, today).associate { it.date to it.trend }::get))
+                    trendOf = com.silverajat.lifttracker.health.WeightTrend.points(com.silverajat.lifttracker.health.WaterSteps.apply(w.sortedBy { it.date }, a.energy.water), today).associate { it.date to it.trend }::get))
         } }
 
         // Fitbit battery (Google Health, at most hourly): low, or not enough for the night

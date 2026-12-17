@@ -179,14 +179,23 @@ fun WeightDetail(weights: List<WeightEntry>, goalKgPerWeek: Double, onBack: () -
                                     style = MaterialTheme.typography.titleMedium)
                             }
                             // the meal plan already does the correcting: say what it's doing, not what you should change
-                            val nudge = com.silverajat.lifttracker.health.Energy.rangeNudge(now.trend).roundToInt()
+                            // the plan steers the trend with jumps read as water taken out (WaterSteps)
+                            val sorted = weights.sortedBy { it.date }
+                            val water = com.silverajat.lifttracker.health.WaterSteps.waterOn(sorted, today)
+                            val steered = if (abs(water) >= 0.1) com.silverajat.lifttracker.health.WeightTrend.now(
+                                com.silverajat.lifttracker.health.WaterSteps.apply(sorted), today) ?: now.trend else now.trend
+                            val label = if (abs(water) >= 0.1) "Trend without water %.1f kg".format(steered) else "Trend %.1f kg".format(steered)
+                            val nudge = com.silverajat.lifttracker.health.Energy.rangeNudge(steered).roundToInt()
                             val held = com.silverajat.lifttracker.health.Energy.hold?.takeIf { com.silverajat.lifttracker.health.Energy.holding(java.time.LocalDate.now()) }
+                            if (abs(water) >= 0.1) com.silverajat.lifttracker.health.WaterSteps.current.lastOrNull { it.date <= today }?.let { st ->
+                                Text("%+.1f kg is water since %s, not fat".format(water, st.date.format(wFmt)), style = MaterialTheme.typography.bodyLarge)
+                            }
                             Text(when {
-                                held != null -> "Trend %.1f kg: on hold until %s, the meal plan doesn't steer it, so it keeps you at maintenance."
-                                    .format(now.trend, held.until.format(java.time.format.DateTimeFormatter.ofPattern("d MMM")))
-                                abs(nudge) < 25 -> "Trend %.1f kg: the meal plan holds you here.".format(now.trend)
-                                nudge < 0 -> "Trend %.1f kg: the meal plan is about %d kcal a day lighter until you're back to 57.0.".format(now.trend, -nudge)
-                                else -> "Trend %.1f kg: the meal plan is about %d kcal a day bigger until you're back to 57.0.".format(now.trend, nudge)
+                                held != null -> "$label: on hold until %s, the meal plan doesn't steer it, so it keeps you at maintenance."
+                                    .format(held.until.format(java.time.format.DateTimeFormatter.ofPattern("d MMM")))
+                                abs(nudge) < 25 -> "$label: the meal plan holds you here."
+                                nudge < 0 -> "$label: the meal plan is about %d kcal a day lighter until you're back to 57.0.".format(-nudge)
+                                else -> "$label: the meal plan is about %d kcal a day bigger until you're back to 57.0.".format(nudge)
                             }, style = MaterialTheme.typography.bodyLarge)
                         }
                     }

@@ -160,4 +160,55 @@ class FuelTest {
         } finally { Energy.hold = null }
         assertEquals(-Energy.MAX_DEFICIT.toInt(), gap(result(emptyMap(), trend = 58.0)))
     }
+
+    // water steps (17 Dec): a jump on the scale the food can't explain is water, not fat
+    private val wStart = LocalDate.of(2026, 10, 20)
+    private val wobble = doubleArrayOf(0.25, -0.1, 0.05, -0.3, 0.15, -0.05, 0.2, -0.2, 0.0, 0.1, -0.15)
+    private fun scale(n: Int, f: (Int) -> Double) = (0 until n).map { i ->
+        com.silverajat.lifttracker.meals.WeightEntry(wStart.plusDays(i.toLong()), f(i) + wobble[i % wobble.size], 0) }
+    private fun ate(n: Int, f: (Int) -> Double = { 2200.0 }) = (0 until n).associate { wStart.plusDays(it.toLong()) to f(it) }
+    private val Water = com.silverajat.lifttracker.health.WaterSteps
+
+    @Test fun aJumpTheFoodDoesntExplainIsWater() {
+        val w = scale(50) { if (it < 30) 56.8 else 57.7 }
+        val steps = Water.detect(w, ate(50))
+        assertEquals(steps.toString(), 1, steps.size)
+        assertTrue(steps.toString(), kotlin.math.abs(java.time.temporal.ChronoUnit.DAYS.between(wStart.plusDays(30), steps[0].date)) <= 1)
+        assertEquals(0.9, steps[0].kg, 0.2)
+        assertEquals(56.8, Water.apply(w, steps).takeLast(10).map { it.kg }.average(), 0.15)
+    }
+
+    @Test fun aJumpTheFoodExplainsIsntWater() {
+        // ~7,000 kcal over in 4 days: that one's real
+        assertEquals(emptyList<Any>(), Water.detect(scale(50) { if (it < 30) 56.8 else 57.7 }, ate(50) { if (it in 27..30) 3950.0 else 2200.0 }))
+    }
+
+    @Test fun aSteadyTrendOrNoiseIsntAJump() {
+        assertEquals(emptyList<Any>(), Water.detect(scale(60) { 57.5 - 0.5 / 7 * it }, ate(60)))
+        assertEquals(emptyList<Any>(), Water.detect(scale(60) { 57.0 + 0.3 / 7 * it }, ate(60)))
+        assertEquals(emptyList<Any>(), Water.detect(scale(60) { 57.0 }, ate(60)))
+    }
+
+    @Test fun waterThatLeavesSlowlyIsntReadAsFatLost() {
+        val w = scale(60) { if (it < 25) 56.8 else if (it < 45) 57.7 else 57.7 - 0.9 * minOf(1.0, (it - 45) / 10.0) }
+        val steps = Water.detect(w, ate(60))
+        assertEquals(steps.toString(), 1, steps.size)
+        assertTrue(Water.waterOn(w, wStart.plusDays(35), steps) > 0.6)
+        assertTrue(Water.waterOn(w, wStart.plusDays(59), steps) < 0.15)
+    }
+
+    @Test fun waterDoesntTakeTheBurnDown() {
+        val n = 50
+        val today = wStart.plusDays(n.toLong())
+        val meals = (0 until n).associate { i -> wStart.plusDays(i.toLong()).let { d ->
+            d to listOf(com.silverajat.lifttracker.meals.MealEntry(d.toString(), d, com.silverajat.lifttracker.meals.Slot.LUNCH, null, "food",
+                com.silverajat.lifttracker.meals.Macros(2400.0, 0.0, 0.0, 0.0), 0)) } }
+        val health = (0 until n).associate { i -> wStart.plusDays(i.toLong()).let { d ->
+            d to com.silverajat.lifttracker.health.HealthDay(d, 9000, 2700.0, 700.0, 55, 60.0, 97.0, 15.0, null, emptyList(), null) } }
+        val flat = Energy.estimate(meals, scale(n) { 57.0 }, health, today)
+        val jump = Energy.estimate(meals, scale(n) { if (it < 30) 57.0 else 57.9 }, health, today)
+        assertEquals(1, jump.water.size)
+        assertEquals(flat.maintenance!!.toDouble(), jump.maintenance!!.toDouble(), 100.0)
+        assertEquals(flat.trendKg!!, jump.trendKg!!, 0.15)
+    }
 }

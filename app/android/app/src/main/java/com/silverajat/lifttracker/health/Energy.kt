@@ -240,6 +240,8 @@ object Energy {
         val todayReadMin: Int? = null,
         /** When you woke this morning (minute of the day), once last night's sleep has synced. */
         val wakeMin: Int? = null,
+        /** Jumps on the scale read as water, not fat ([WaterSteps]): taken out of the weigh-ins the burn and range use. */
+        val water: List<WaterSteps.Step> = emptyList(),
     ) {
         fun burned(fitbitKcal: Double) = (fitbitKcal * k).roundToInt()
         /**
@@ -286,7 +288,12 @@ object Energy {
         fallbackBurn: Double = 3000.0,
     ): Result {
         val from = today.minusDays(DAYS)
-        val scale = weights.filter { it.date >= from && it.date <= today }.associate { it.date to it.kg }
+        // jumps the food can't explain are water, not fat (WaterSteps): the filter works from the scale without them
+        val loggedKcal = meals.mapNotNull { (d, m) -> MealStore.totals(m).kcal.takeIf { d < today && it >= MIN_LOGGED && complete(m, it, d) }?.let { d to it } }.toMap()
+        val inWindow = weights.filter { it.date >= from.minusDays(10) && it.date <= today }.sortedBy { it.date }
+        val water = WaterSteps.detect(inWindow, loggedKcal)
+        val rawScale = inWindow.filter { it.date >= from }.associate { it.date to it.kg }
+        val scale = WaterSteps.apply(inWindow, water).filter { it.date >= from }.associate { it.date to it.kg }
         // a day counts when the Fitbit was worn: Health Connect fills gaps with resting burn, so a day with the watch
         // off still shows ~1,500 kcal; under 1,000 steps it's treated as missing
         val fitbitDays = health.filterKeys { it < today }.mapNotNull { (d, h) ->
@@ -330,7 +337,7 @@ object Energy {
                 val npkk = pkk - gk * pwk
                 pww = npww; pwk = npwk; pkk = npkk
             }
-            out += DayNet(d, if (logged) (e!! - kk * f).roundToInt() else null, (kk * f).roundToInt(), logged, w, scale[d], fitbitDays[d])
+            out += DayNet(d, if (logged) (e!! - kk * f).roundToInt() else null, (kk * f).roundToInt(), logged, w, rawScale[d], fitbitDays[d])
             // predict to tomorrow: W' = W + (eaten − k f)/ρ
             // dW'/dk: only a logged day says anything about k (an unlogged day is assumed in balance)
             val a = if (logged) -f / KCAL_PER_KG else 0.0
@@ -392,6 +399,7 @@ object Energy {
             maintenance = maint, scaleSet = anchor != null,
             scaleNet4w = out.takeLast(28).let { w -> w.firstOrNull { it.trendKg != null }?.trendKg?.let { t0 -> trendNow?.let { ((it - t0) * KCAL_PER_KG / w.size.coerceAtLeast(1)).roundToInt() } } },
             bedClock = bedClock, sleepMin = sleepLen,
+            water = water,
         )
     }
 }
