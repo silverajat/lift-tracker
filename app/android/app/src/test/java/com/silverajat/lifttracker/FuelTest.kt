@@ -197,14 +197,17 @@ class FuelTest {
         assertTrue(Water.waterOn(w, wStart.plusDays(59), steps) < 0.15)
     }
 
+    private fun loggedDays(n: Int) = (0 until n).associate { i -> wStart.plusDays(i.toLong()).let { d ->
+        d to listOf(com.silverajat.lifttracker.meals.MealEntry(d.toString(), d, com.silverajat.lifttracker.meals.Slot.LUNCH, null, "food",
+            com.silverajat.lifttracker.meals.Macros(2400.0, 0.0, 0.0, 0.0), 0)) } }
+    private fun fitbitDays(n: Int) = (0 until n).associate { i -> wStart.plusDays(i.toLong()).let { d ->
+        d to com.silverajat.lifttracker.health.HealthDay(d, 9000, 2700.0, 700.0, 55, 60.0, 97.0, 15.0, null, emptyList(), null) } }
+
     @Test fun waterDoesntTakeTheBurnDown() {
         val n = 50
         val today = wStart.plusDays(n.toLong())
-        val meals = (0 until n).associate { i -> wStart.plusDays(i.toLong()).let { d ->
-            d to listOf(com.silverajat.lifttracker.meals.MealEntry(d.toString(), d, com.silverajat.lifttracker.meals.Slot.LUNCH, null, "food",
-                com.silverajat.lifttracker.meals.Macros(2400.0, 0.0, 0.0, 0.0), 0)) } }
-        val health = (0 until n).associate { i -> wStart.plusDays(i.toLong()).let { d ->
-            d to com.silverajat.lifttracker.health.HealthDay(d, 9000, 2700.0, 700.0, 55, 60.0, 97.0, 15.0, null, emptyList(), null) } }
+        val meals = loggedDays(n)
+        val health = fitbitDays(n)
         val flat = Energy.estimate(meals, scale(n) { 57.0 }, health, today)
         val jump = Energy.estimate(meals, scale(n) { if (it < 30) 57.0 else 57.9 }, health, today)
         assertEquals(1, jump.water.size)
@@ -222,5 +225,21 @@ class FuelTest {
         assertTrue("$mid", mid in 0.2..0.6)
         assertEquals(0.0, Water.waterOn(w, s.realBy, steps), 0.01)
         assertEquals(0.0, Water.waterOn(w, wStart.plusDays(89), steps), 0.01)
+    }
+
+    @Test fun waterThatTurnsOutRealDoesntTakeTheBurnDownLater() {
+        // the jump on day 30 never comes off: through the 4 weeks, the 2 weeks it becomes real and after, the maintenance
+        // stays where it would be had the weight been there all along; only the weight range sees it as real
+        for (n in listOf(45, 58, 62, 66, 72, 80)) {
+            val today = wStart.plusDays(n.toLong())
+            val flat = Energy.estimate(loggedDays(n), scale(n) { 57.0 }, fitbitDays(n), today)
+            val w = scale(n) { if (it < 30) 57.0 else 57.9 }
+            val jump = Energy.estimate(loggedDays(n), w, fitbitDays(n), today)
+            assertEquals("day $n", flat.maintenance!!.toDouble(), jump.maintenance!!.toDouble(), 100.0)
+            assertEquals("day $n", flat.k, jump.k, 0.04)
+            val range = com.silverajat.lifttracker.health.WeightTrend.now(Water.apply(w, jump.water), today)!!
+            if (n >= 72) assertTrue("day $n: range sees $range", range > 57.6)
+            if (n <= 58) assertTrue("day $n: range sees $range", range < 57.3)
+        }
     }
 }

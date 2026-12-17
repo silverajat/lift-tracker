@@ -293,7 +293,7 @@ object Energy {
         val inWindow = weights.filter { it.date >= from.minusDays(10) && it.date <= today }.sortedBy { it.date }
         val water = WaterSteps.detect(inWindow, loggedKcal)
         val rawScale = inWindow.filter { it.date >= from }.associate { it.date to it.kg }
-        val scale = WaterSteps.apply(inWindow, water).filter { it.date >= from }.associate { it.date to it.kg }
+        val scale = WaterSteps.apply(inWindow, water, forBurn = true).filter { it.date >= from }.associate { it.date to it.kg }
         // a day counts when the Fitbit was worn: Health Connect fills gaps with resting burn, so a day with the watch
         // off still shows ~1,500 kcal; under 1,000 steps it's treated as missing
         val fitbitDays = health.filterKeys { it < today }.mapNotNull { (d, h) ->
