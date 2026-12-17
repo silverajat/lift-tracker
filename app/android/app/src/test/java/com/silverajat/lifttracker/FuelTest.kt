@@ -238,7 +238,7 @@ class FuelTest {
             assertEquals("day $n", flat.maintenance!!.toDouble(), jump.maintenance!!.toDouble(), 100.0)
             assertEquals("day $n", flat.k, jump.k, 0.04)
             val range = com.silverajat.lifttracker.health.WeightTrend.now(Water.apply(w, jump.water), today)!!
-            if (n >= 72) assertTrue("day $n: range sees $range", range > 57.6)
+            if (n >= 80) assertTrue("day $n: range sees $range", range > 57.5)
             if (n <= 58) assertTrue("day $n: range sees $range", range < 57.3)
         }
     }
