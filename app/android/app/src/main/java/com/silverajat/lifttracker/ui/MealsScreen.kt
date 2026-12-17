@@ -101,7 +101,9 @@ fun MealsScreen(hub: HubViewModel, startOnLog: Boolean = false) {
     // the whole day as planned before anything's logged (for the choice of mains)
     val fullPlan = remember(date, planHome, fuel) { MealPlan.day(date) }
     // today's aim against a usual day's plan (what you ate doesn't change it: that's the Net tab's verdict)
-    val adjusted = remember(date, planHome, fuel) { com.silverajat.lifttracker.meals.ActivityFuel.aim(date)?.let { (it - MealPlan.baseTotal(date)).roundToInt() } ?: 0 }
+    // vs today's usual burn, the same "by design" figure the Net tab judges by (17 Dec review: against the menu's total it
+    // read +357 on a day asking ~+200)
+    val adjusted = remember(date, planHome, fuel, analysis) { analysis?.energy?.let { com.silverajat.lifttracker.health.Energy.aimNet(it, date) } ?: 0 }
 
     var editing by remember { mutableStateOf<MealEntry?>(null) }
     var timing by remember { mutableStateOf<MealEntry?>(null) }
@@ -164,7 +166,7 @@ fun MealsScreen(hub: HubViewModel, startOnLog: Boolean = false) {
                         Text(if (date == today) "Today" else date.format(dateFmt), style = MaterialTheme.typography.headlineMedium)
                     }
                     if (date == today) Text(date.format(dateFmt), color = C.Muted)
-                    if (date == today && kotlin.math.abs(adjusted) >= 50) Text("Aim %+d kcal vs a usual day".format(adjusted), color = C.Muted,
+                    if (date == today && kotlin.math.abs(adjusted) >= 50) Text("Aim %+d kcal vs your usual burn".format(adjusted), color = C.Muted,
                         style = MaterialTheme.typography.labelMedium)
                 }
                 IconButton(onClick = { hub.setDate(date.plusDays(1)) }, enabled = date < today) {

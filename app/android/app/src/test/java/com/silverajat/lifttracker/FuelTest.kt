@@ -242,4 +242,52 @@ class FuelTest {
             if (n <= 58) assertTrue("day $n: range sees $range", range < 57.3)
         }
     }
+
+    // 17 Dec review
+    @Test fun waterLeavingAfterFourWeeksIsntReadAsFatLostOrAsBloatComingBack() {
+        val ways = listOf<(Int) -> Double>(
+            { if (it in 30 until 70) 57.9 else 57.0 },                                                       // all at once
+            { 57.0 + (if (it >= 30) 0.9 else 0.0) - (if (it >= 70) 0.9 * minOf(1.0, (it - 70) / 7.0) else 0.0) }, // over a week
+        )
+        for ((k, f) in ways.withIndex()) for (n in listOf(75, 80, 90, 100, 110)) {
+            val today = wStart.plusDays(n.toLong())
+            val flat = Energy.estimate(loggedDays(n), scale(n) { 57.0 }, fitbitDays(n), today)
+            val w = scale(n, f)
+            val e = Energy.estimate(loggedDays(n), w, fitbitDays(n), today)
+            assertTrue("way $k day $n: ${e.water}", e.water.all { it.kg > 0 })
+            assertEquals("way $k day $n", flat.maintenance!!.toDouble(), e.maintenance!!.toDouble(), 100.0)
+            val range = com.silverajat.lifttracker.health.WeightTrend.now(Water.apply(w, e.water), today)!!
+            if (n >= 90) assertTrue("way $k day $n: range sees $range", range < 57.3)
+        }
+    }
+
+    @Test fun aRiseSpreadOverTwoWeeksThenASuddenDropIsntWater() {
+        assertEquals(emptyList<Any>(), Water.detect(scale(110) { 57.0 + 0.9 * minOf(1.0, maxOf(0.0, (it - 30) / 14.0)) - (if (it >= 70) 0.9 else 0.0) }, ate(110)))
+    }
+
+    @Test fun aJumpThatLeftDoesntHideALaterGainAsWater() {
+        // the water leaves on day 40; days 45-52 are eaten 880 over, and the scale rises 0.8 kg: that's real
+        val w = scale(61) { 57.0 + (if (it in 30 until 40) 0.9 else 0.0) + (if (it >= 46) 0.8 else 0.0) }
+        val steps = Water.detect(w, ate(60) { if (it in 45..52) 3280.0 else 2400.0 })
+        assertEquals(steps.toString(), 1, steps.size)
+        assertTrue(Water.waterOn(w, wStart.plusDays(38), steps) > 0.6)
+        assertEquals(0.0, Water.waterOn(w, wStart.plusDays(60), steps), 0.05)
+    }
+
+    @Test fun waterLeavingTodayIsntTakenOutTwice() {
+        val w = scale(46) { if (it in 30 until 45) 57.9 else 57.0 }
+        val steps = Water.detect(w, ate(45))
+        assertEquals(1, steps.size)
+        assertEquals(w.last().kg, Water.apply(w, steps).last().kg, 0.01)
+    }
+
+    @Test fun aPastDayIsJudgedOnWhatItsPlanAskedAsShown() {
+        // yesterday was asked for 250 under and ate exactly that: nothing is owed, even though worked out again today
+        // its aim would be even
+        val r = result(mapOf(tue.minusDays(1) to -250))
+        assertEquals(75.0, gap(r).toDouble(), 2.0)
+        val served = Energy.planGaps(r, tue, 0, served = mapOf(tue.minusDays(1) to -250)).getValue(tue) - (r.k * 2200).toInt()
+        assertEquals(0.0, served.toDouble(), 2.0)
+        assertEquals(mapOf(tue.minusDays(1) to -250, tue to 30), Energy.parseServed(Energy.saveServed(Energy.parseServed("2026-12-14=-250"), tue, 30)))
+    }
 }

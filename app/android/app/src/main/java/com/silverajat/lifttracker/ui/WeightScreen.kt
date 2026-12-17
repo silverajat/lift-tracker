@@ -182,9 +182,11 @@ fun WeightDetail(weights: List<WeightEntry>, goalKgPerWeek: Double, onBack: () -
                             // the plan steers the trend with jumps read as water taken out (WaterSteps)
                             val sorted = weights.sortedBy { it.date }
                             val water = com.silverajat.lifttracker.health.WaterSteps.waterOn(sorted, today)
-                            val steered = if (abs(water) >= 0.1) com.silverajat.lifttracker.health.WeightTrend.now(
-                                com.silverajat.lifttracker.health.WaterSteps.apply(sorted), today) ?: now.trend else now.trend
-                            val label = if (abs(water) >= 0.1) "Trend without water %.1f kg".format(steered) else "Trend %.1f kg".format(steered)
+                            // always the trend the plan steers on: after the water leaves, the raw trend remembers it for weeks
+                            val anyWater = com.silverajat.lifttracker.health.WaterSteps.current.isNotEmpty()
+                            val steered = com.silverajat.lifttracker.health.WeightTrend.now(
+                                com.silverajat.lifttracker.health.WaterSteps.apply(sorted), today) ?: now.trend
+                            val label = if (anyWater) "Trend without water %.1f kg".format(steered) else "Trend %.1f kg".format(steered)
                             val nudge = com.silverajat.lifttracker.health.Energy.rangeNudge(steered).roundToInt()
                             val held = com.silverajat.lifttracker.health.Energy.hold?.takeIf { com.silverajat.lifttracker.health.Energy.holding(java.time.LocalDate.now()) }
                             if (abs(water) >= 0.1) com.silverajat.lifttracker.health.WaterSteps.current.lastOrNull { it.date <= today }?.let { st ->

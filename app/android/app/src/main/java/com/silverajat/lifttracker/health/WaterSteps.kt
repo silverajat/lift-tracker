@@ -13,8 +13,8 @@ import kotlin.math.abs
  *
  * Found by fitting the 10 days before and the 10 after each day with a line plus a jump (so a steady loss or gain isn't
  * mistaken for one): a jump of 0.6 kg+ that 70% of the days after stay on, less what the food logged over those days
- * explains (above or below your usual intake, 7,700 kcal a kg), is water. Either way: a fast drop (a glycogen whoosh)
- * isn't read as fat burned either.
+ * explains (above or below your usual intake, 7,700 kcal a kg), is water. Jumps up only: a fast drop is the water
+ * of an earlier jump leaving, or real.
  *
  * The water is taken back out as the scale returns to where it was before the jump, so water that leaves slowly isn't
  * read as fat lost. At most one jump every 2 weeks, and never more than 1.5 kg of water in all. Water that hasn't come
@@ -47,13 +47,13 @@ object WaterSteps {
 
     /** [eaten]: logged intake on complete days. */
     fun detect(weights: List<WeightEntry>, eaten: Map<LocalDate, Double>): List<Step> {
-        val raw = byDay(weights)
+        val sc = Scale(weights, null)
+        val raw = sc.raw
         val days = raw.keys.sorted()
         if (days.size < 2 * NEED) return emptyList()
         val usual = eaten.values.sorted().takeIf { it.size >= 5 }?.let { median(it) }
-        val near = near(raw)
         val steps = ArrayList<Step>()
-        fun adj(x: LocalDate) = raw.getValue(x) - offset(steps, x, near, forBurn = true)
+        fun adj(x: LocalDate) = raw.getValue(x) - offset(steps, x, sc, forBurn = true)
         fun jump(d: LocalDate): Double? {
             val b = days.filter { it >= d.minusDays(WINDOW) && it < d }
             val a = days.filter { it >= d && it < d.plusDays(WINDOW) }
@@ -64,17 +64,20 @@ object WaterSteps {
         }
         var i = 0
         while (i < days.size) {
+            // jumps up only (17 Dec review): a drop is either water from an earlier jump leaving (that jump's water
+            // comes out as the scale returns) or real; read as new "water" it propped the range trend up for weeks
             val s0 = jump(days[i])
-            if (s0 == null || abs(s0) < MIN_KG) { i++; continue }
+            if (s0 == null || s0 < MIN_KG) { i++; continue }
             // the sharpest point of the jump
             val (x, s) = days.filter { abs(DAYS.between(it, days[i])) <= 3 }
-                .mapNotNull { x -> jump(x)?.let { x to it } }.maxBy { abs(it.second) }
+                .mapNotNull { x -> jump(x)?.let { x to it } }.maxBy { it.second }
             val food = usual?.let { u -> (-5L..4L).sumOf { o -> eaten[x.plusDays(o)]?.let { (it - u) / Energy.KCAL_PER_KG } ?: 0.0 } } ?: 0.0
             val water = s - food
-            val total = steps.sumOf { it.kg }
-            if (abs(water) >= MIN_KG && water * s > 0) {
-                val kg = (total + water).coerceIn(-MAX_KG, MAX_KG) - total
-                if (abs(kg) >= 0.1) steps += Step(x, kg, median(days.filter { it >= x.minusDays(WINDOW) && it < x }.map { raw.getValue(it) }.sorted()))
+            // the cap counts the water still on the scale, not jumps that already left
+            val total = offset(steps, x, sc, forBurn = true)
+            if (water >= MIN_KG) {
+                val kg = minOf(total + water, MAX_KG) - total
+                if (kg >= 0.1) steps += Step(x, kg, median(days.filter { it >= x.minusDays(WINDOW) && it < x }.map { raw.getValue(it) }.sorted()))
                 val next = days.indexOfFirst { it >= x.plusDays(14) }
                 i = if (next < 0) days.size else maxOf(i + 1, next)
             } else i = maxOf(i + 1, days.indexOf(x) + 1)
@@ -85,49 +88,60 @@ object WaterSteps {
     /**
      * The weigh-ins with the water taken out. For the weight range (the default) water that stays past [Step.until]
      * becomes real over 2 weeks. [forBurn]: for the burn and maintenance, which only look at how the weight changes,
-     * water that stays is real from the day of the jump, so what's left at [Step.until] stays taken out for good: read
-     * as gained in January instead, it would take the maintenance down ~190 a day for a month (17 Dec review).
+     * water that stays is real from the day of the jump, so what's left at [Step.until] stays taken out: read as
+     * gained in January instead, it would take the maintenance down ~190 a day for a month (17 Dec review). Water that
+     * leaves after that still comes out as the scale returns, so it isn't read as fat lost either way.
      */
     fun apply(weights: List<WeightEntry>, steps: List<Step> = current, forBurn: Boolean = false): List<WeightEntry> {
         if (steps.isEmpty()) return weights
-        val near = near(byDay(weights))
-        return weights.map { it.copy(kg = it.kg - offset(steps, it.date, near, forBurn)) }
+        val sc = Scale(weights, steps.minOf { it.date })
+        return weights.map { it.copy(kg = it.kg - offset(steps, it.date, sc, forBurn)) }
     }
 
     /** kg of water on the scale on the last weigh-in up to [date] (+ = above). */
     fun waterOn(weights: List<WeightEntry>, date: LocalDate, steps: List<Step> = current): Double {
         if (steps.isEmpty()) return 0.0
-        val near = near(byDay(weights))
-        val last = near.keys.filter { it <= date }.maxOrNull() ?: return 0.0
-        return offset(steps, last, near, forBurn = false)
+        val sc = Scale(weights, steps.minOf { it.date })
+        val last = sc.raw.keys.filter { it <= date }.maxOrNull() ?: return 0.0
+        return offset(steps, last, sc, forBurn = false)
     }
 
-    private fun byDay(w: List<WeightEntry>) = w.associate { it.date to it.kg }
-
-    /** The scale around each day (median of 3 days either side): how far it's come back from a jump. */
-    private fun near(raw: Map<LocalDate, Double>): Map<LocalDate, Double> = raw.keys.associateWith { t ->
-        median(raw.filterKeys { abs(DAYS.between(it, t)) <= 3 }.values.sorted())
+    /**
+     * The weigh-ins (one a day, the last one) and, from [from] on, the scale around each day (the median of 3 days
+     * either side): how far it's come back from a jump.
+     */
+    private class Scale(weights: List<WeightEntry>, from: LocalDate?) {
+        val raw: Map<LocalDate, Double> = weights.associate { it.date to it.kg }
+        private val sorted = raw.keys.sorted()
+        val near: Map<LocalDate, Double> = sorted.filter { from == null || it >= from.minusDays(3) }.associateWith { t ->
+            median(sorted.filter { abs(DAYS.between(it, t)) <= 3 }.map { raw.getValue(it) }.sorted())
+        }
+        /** Fewer than 2 weigh-ins in the 3 days after [t] (the newest days): the median can't see the scale drop yet. */
+        fun edge(t: LocalDate) = sorted.count { it > t && it <= t.plusDays(3) } < 2
     }
 
     /** The water on day [t] (a weigh-in day). */
-    private fun offset(steps: List<Step>, t: LocalDate, near: Map<LocalDate, Double>, forBurn: Boolean): Double {
-        val now = near[t] ?: return 0.0
+    private fun offset(steps: List<Step>, t: LocalDate, sc: Scale, forBurn: Boolean): Double {
+        val now = sc.near[t] ?: return 0.0
         return steps.filter { t >= it.date }.sumOf { s ->
-            when {
-                t <= s.until -> held(s, now)
-                // the burn: what was still there at the 4 weeks, from then on (later changes are real)
-                forBurn -> near.keys.filter { it <= s.until }.maxOrNull()?.let { held(s, near.getValue(it)) } ?: 0.0
+            // once the scale has come back to where it was, the jump is over: a later rise is new (eaten or a new
+            // jump), not this water coming back (17 Dec review: it hid a logged 0.8 kg gain as water)
+            if (sc.near.any { (k, v) -> k >= s.date.plusDays(3) && k < t && held(s, v) <= 0.1 * s.kg }) return@sumOf 0.0
+            var h = held(s, now)
+            // the newest days: the weigh-in itself counts too, so water that's leaving isn't taken out twice
+            if (sc.edge(t)) h = minOf(h, held(s, sc.raw.getValue(t)))
+            if (t > s.until) {
+                // never more than was still there at the 4 weeks; less as it leaves
+                h = minOf(h, sc.near.keys.filter { it <= s.until }.maxOrNull()?.let { held(s, sc.near.getValue(it)) } ?: 0.0)
                 // the range: real a bit more each day over 2 weeks
-                else -> (1.0 - DAYS.between(s.until, t).toDouble() / FADE_DAYS).coerceAtLeast(0.0) * held(s, now)
+                if (!forBurn) h *= (1.0 - DAYS.between(s.until, t).toDouble() / FADE_DAYS).coerceAtLeast(0.0)
             }
+            h
         }
     }
 
     /** How much of a jump is still on the scale: less as the scale comes back to where it was before. */
-    private fun held(s: Step, nearKg: Double): Double {
-        val back = nearKg - s.base
-        return if (s.kg > 0) minOf(s.kg, maxOf(0.0, back)) else maxOf(s.kg, minOf(0.0, back))
-    }
+    private fun held(s: Step, nearKg: Double): Double = minOf(s.kg, maxOf(0.0, nearKg - s.base))
 
     /** Least squares y = a + b·x + s·[x ≥ 0]: the jump s, with the slope fitted across it. */
     private fun fitJump(p: List<Pair<Double, Double>>): Double {

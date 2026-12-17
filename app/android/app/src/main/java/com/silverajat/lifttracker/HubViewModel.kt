@@ -292,7 +292,7 @@ class HubViewModel(app: Application) : AndroidViewModel(app) {
             // a full read only counts as done when calories came back
             withContext(Dispatchers.IO) { cache.save(d, all && fresh.any { it.kcalTotal != null }) }
             // weigh-ins from a smart scale (via Google Health), one per day
-            scaleWeights = withContext(Dispatchers.IO) { health.weights(70) }
+            scaleWeights = withContext(Dispatchers.IO) { health.weights(120) }
                 .groupBy { it.first.atZone(zone).toLocalDate() }.map { (day, v) -> WeightEntry(day, v.minBy { it.first }.second, 0) }
             _weights.value = allWeights()
             refreshAnalysis()
@@ -387,9 +387,13 @@ class HubViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun setFuel(e: com.silverajat.lifttracker.health.Energy.Result, today: LocalDate) {
         com.silverajat.lifttracker.health.WaterSteps.current = e.water
+        val en = com.silverajat.lifttracker.health.Energy
+        val served = en.parseServed(prefs.getString("served_aims", null))
         com.silverajat.lifttracker.meals.ActivityFuel.set(
-            com.silverajat.lifttracker.health.Energy.planGaps(e, today, planRange = { com.silverajat.lifttracker.meals.MealPlan.range(it) },
-                trendOf = trendByDay(allWeights(), today, e.water)::get))
+            en.planGaps(e, today, planRange = { com.silverajat.lifttracker.meals.MealPlan.range(it) },
+                trendOf = trendByDay(allWeights(), today, e.water)::get, served = served))
+        // what today's plan asks, as shown: past days are judged against it later
+        if (today == LocalDate.now()) prefs.edit().putString("served_aims", en.saveServed(served, today, en.aimNet(e, today))).apply()
         _fuel.value = com.silverajat.lifttracker.meals.ActivityFuel.version()
     }
 
@@ -411,7 +415,7 @@ class HubViewModel(app: Application) : AndroidViewModel(app) {
             analysisDate = today
             _analysis.value = withContext(Dispatchers.Default) {
                 runCatching {
-                    Analysis.run(_days.value, sessions.all(), meals.days(today.minusDays(60), today), allWeights(), today, zone, _goal.value)
+                    Analysis.run(_days.value, sessions.all(), meals.days(today.minusDays(110), today), allWeights(), today, zone, _goal.value)
                 }.getOrNull()
             }
             _analysis.value?.let { a -> setFuel(a.energy, today) }

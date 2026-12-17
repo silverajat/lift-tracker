@@ -116,7 +116,8 @@ object Energy {
     fun planGaps(e: Result, today: LocalDate, days: Long = 60,
                  nowMin: Int = java.time.LocalTime.now().let { it.hour * 60 + it.minute },
                  planRange: ((LocalDate) -> ClosedFloatingPointRange<Double>)? = null,
-                 trendOf: ((LocalDate) -> Double?)? = null): Map<LocalDate, Int> {
+                 trendOf: ((LocalDate) -> Double?)? = null,
+                 served: Map<LocalDate, Int> = emptyMap()): Map<LocalDate, Int> {
         val fitbit = e.days.associate { it.date to (it.fitbit ?: e.typicalFitbit) }
         val net = e.days.filter { it.logged && it.net != null }.associate { it.date to it.net!!.toDouble() }
         val dev = HashMap<LocalDate, Double>()
@@ -143,7 +144,10 @@ object Energy {
             if (d >= today.minusDays(days)) out[d] = aim.roundToInt()
             // before the plan existed nothing was asked of a day, so it's judged against even: otherwise the range's
             // nudge would be "owed" for days nobody was told about, doubling it for the first few days
-            net[d]?.let { dev[d] = if (d < PLAN_FROM) it else it - (aim - pb) }
+            // judged against what the day's plan asked as the app showed it ([served]), when it was saved: worked out
+            // again today, a past day's aim moves with anything learned since (the water found later, a new
+            // maintenance), so a day eaten exactly to plan was "owed" (17 Dec review: ~100-150 on top of the catch-up)
+            net[d]?.let { dev[d] = if (d < PLAN_FROM) it else it - (served[d]?.takeIf { d < today }?.toDouble() ?: (aim - pb)) }
             d = d.plusDays(1)
         }
         return out
@@ -191,6 +195,13 @@ object Energy {
     /** Today's projected burn minus the burn today's aim was built on (below 0: a quieter day than usual). */
     fun burnVsPlan(e: Result, date: LocalDate, nowMin: Int): Int =
         (e.burnedToday(nowMin) - plannedBurn(e, date, nowMin)).roundToInt()
+
+    /** What each day's plan asked (aim minus planned burn, see [aimNet]), saved as "2026-12-17=207,..." for [planGaps]. */
+    fun parseServed(s: String?): Map<LocalDate, Int> = s.orEmpty().split(',').mapNotNull { p ->
+        p.split('=').takeIf { it.size == 2 }?.let { (d, v) -> runCatching { LocalDate.parse(d) to v.toInt() }.getOrNull() }
+    }.toMap()
+    fun saveServed(saved: Map<LocalDate, Int>, d: LocalDate, aimNet: Int): String =
+        (saved + (d to aimNet)).filterKeys { it > d.minusDays(21) }.toSortedMap().entries.joinToString(",") { "${it.key}=${it.value}" }
 
     fun aimNet(e: Result, date: LocalDate, nowMin: Int? = null): Int {
         if (date < PLAN_FROM) return 0   // nothing was asked of days before the plan
@@ -290,7 +301,9 @@ object Energy {
         val from = today.minusDays(DAYS)
         // jumps the food can't explain are water, not fat (WaterSteps): the filter works from the scale without them
         val loggedKcal = meals.mapNotNull { (d, m) -> MealStore.totals(m).kcal.takeIf { d < today && it >= MIN_LOGGED && complete(m, it, d) }?.let { d to it } }.toMap()
-        val inWindow = weights.filter { it.date >= from.minusDays(10) && it.date <= today }.sortedBy { it.date }
+        // 50 days before the window too (17 Dec review): a jump stays known while its water can still be leaving inside
+        // the window (up to 6 weeks on), so the water leaving isn't read as fat lost once the jump itself drops out
+        val inWindow = weights.filter { it.date >= from.minusDays(50) && it.date <= today }.sortedBy { it.date }
         val water = WaterSteps.detect(inWindow, loggedKcal)
         val rawScale = inWindow.filter { it.date >= from }.associate { it.date to it.kg }
         val scale = WaterSteps.apply(inWindow, water, forBurn = true).filter { it.date >= from }.associate { it.date to it.kg }
