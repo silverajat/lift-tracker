@@ -46,6 +46,7 @@ class HealthCache(root: File) {
                 skinTempC = f.skinTempC ?: c.skinTempC, vo2max = f.vo2max ?: c.vo2max, nightHr = f.nightHr ?: c.nightHr,
                 workouts = f.workouts.ifEmpty { c.workouts },
                 readMin = if (f.kcalTotal != null) f.readMin else c.readMin,
+                kcalHours = f.kcalHours ?: c.kcalHours,
             )
         }
         val today = LocalDate.now()
@@ -77,6 +78,7 @@ class HealthCache(root: File) {
         }))
         d.nightHr?.let { put("nhr", it) }
         d.readMin?.let { put("rmin", it) }
+        d.kcalHours?.let { put("kh", JSONArray(it)) }
         d.load?.let { l -> put("load", JSONObject().put("t", l.trimp).put("m", l.moderateMin).put("v", l.vigorousMin).put("n", l.samples).put("z", JSONArray(l.zones))) }
     }
 
@@ -104,6 +106,7 @@ class HealthCache(root: File) {
             kcalTotal = dbl("kcal"), kcalActive = dbl("kcalA"), restingHr = int("rhr"), hrvMs = dbl("hrv"), spo2 = dbl("spo2"),
             respRate = dbl("resp"), sleep = sleep, workouts = workouts, load = load,
             skinTempC = dbl("temp"), vo2max = dbl("vo2"), nightHr = int("nhr"), readMin = int("rmin"),
+            kcalHours = o.optJSONArray("kh")?.let { a -> (0 until a.length()).map { a.getDouble(it) } }?.takeIf { it.size == 24 },
         )
     }
 }

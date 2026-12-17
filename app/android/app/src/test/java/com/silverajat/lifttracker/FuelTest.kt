@@ -290,4 +290,29 @@ class FuelTest {
         assertEquals(0.0, served.toDouble(), 2.0)
         assertEquals(mapOf(tue.minusDays(1) to -250, tue to 30), Energy.parseServed(Energy.saveServed(Energy.parseServed("2026-12-14=-250"), tue, 30)))
     }
+
+    @Test fun aUsualMorningGymSessionIsntExtraBurn() {
+        // a usual day: asleep to 7 (60 an hour), gym 7-9 (350 an hour), then 100 an hour: 2,820 by midnight
+        val hours = (0 until 24).map { h -> if (h < 7) 60.0 else if (h < 9) 350.0 else 100.0 }
+        val p = hours.runningFold(0.0) { a, b -> a + b }
+        val r = result(emptyMap()).copy(typicalFitbit = 2820.0, burnByHour = p)
+        // 10 AM after the usual session: a usual day, all day long
+        for (m in listOf(10 * 60, 14 * 60, 19 * 60, 23 * 60)) {
+            assertEquals("at $m", 2820.0, r.copy(todayFitbitSoFar = p[m / 60], todayReadMin = m).burnedToday(m).toDouble(), 1.0)
+        }
+        // a 400 kcal run on top, at 6 AM: +400 from then on
+        assertEquals(3220.0, r.copy(todayFitbitSoFar = p[10] + 400, todayReadMin = 600).burnedToday(600).toDouble(), 1.0)
+        assertEquals(3220.0, r.copy(todayFitbitSoFar = p[20] + 400, todayReadMin = 1200).burnedToday(1200).toDouble(), 1.0)
+        // halfway through an hour
+        assertEquals(2820.0, r.copy(todayFitbitSoFar = (p[7] + p[8]) / 2, todayReadMin = 7 * 60 + 30).burnedToday(7 * 60 + 30).toDouble(), 1.0)
+    }
+
+    @Test fun catchUpIsSpreadNeverMoreThan300Over() {
+        assertEquals(150, gap(result(mapOf(tue.minusDays(1) to -500))))
+        assertEquals(Energy.MAX_SURPLUS.toInt(), gap(result(mapOf(tue.minusDays(1) to -1500))))   // 30% is 450: 300, the rest carries
+        // a -1,500 day: no day after it is more than 300 over, and it all comes back
+        val (nets, _) = simulate(20, 57.0, weightFeedback = false) { if (it == 1) -1500 else 0 }
+        assertTrue(nets.toString(), nets.drop(2).all { it <= Energy.MAX_SURPLUS + 1 })
+        assertEquals(0.0, nets.sum().toDouble(), 30.0)
+    }
 }

@@ -40,6 +40,7 @@ data class HealthDay(
     val vo2max: Double? = null,        // cardio fitness, ml/kg/min
     val nightHr: Int? = null,          // lowest 10-minute average heart rate during last night's sleep
     val readMin: Int? = null,          // today only: minute of the day the calories were read up to
+    val kcalHours: List<Double>? = null, // past days (last ~2 weeks): total calories burned in each hour, 0-23
 )
 
 /** Training load from heart rate (see Scores.load). */

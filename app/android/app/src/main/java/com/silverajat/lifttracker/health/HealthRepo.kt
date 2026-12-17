@@ -17,6 +17,7 @@ import androidx.health.connect.client.records.SleepSessionRecord
 import androidx.health.connect.client.records.StepsRecord
 import androidx.health.connect.client.records.TotalCaloriesBurnedRecord
 import androidx.health.connect.client.records.WeightRecord
+import androidx.health.connect.client.request.AggregateGroupByDurationRequest
 import androidx.health.connect.client.request.AggregateGroupByPeriodRequest
 import androidx.health.connect.client.request.AggregateRequest
 import androidx.health.connect.client.request.ReadRecordsRequest
@@ -116,6 +117,23 @@ class HealthRepo(private val context: Context) {
             }
         }
 
+        // hour by hour for the last 2 weeks (17 Dec review): when in the day you usually burn it, so a usual morning
+        // gym session isn't taken for extra burn on top of a usual day (see Energy.Result.burnedToday)
+        val kcalHours = HashMap<LocalDate, DoubleArray>()
+        if (has(TotalCaloriesBurnedRecord::class)) runCatching {
+            val hFirst = maxOf(first, today.minusDays(15))
+            if (hFirst < today) client.aggregateGroupByDuration(
+                AggregateGroupByDurationRequest(
+                    metrics = setOf(TotalCaloriesBurnedRecord.ENERGY_TOTAL),
+                    timeRangeFilter = TimeRangeFilter.between(hFirst.atStartOfDay(zone).toInstant(), today.atStartOfDay(zone).toInstant()),
+                    timeRangeSlicer = Duration.ofHours(1),
+                )
+            ).forEach { g ->
+                val t = g.startTime.atZone(zone)
+                g.result[TotalCaloriesBurnedRecord.ENERGY_TOTAL]?.let { kcalHours.getOrPut(t.toLocalDate()) { DoubleArray(24) }[t.hour] += it.inKilocalories }
+            }
+        }
+
         val rhr = if (has(RestingHeartRateRecord::class)) runCatching {
             readAll(RestingHeartRateRecord::class, start, end).groupBy { dayOf(it.time) }
                 .mapValues { (_, v) -> v.last().beatsPerMinute.toInt() }
@@ -193,6 +211,7 @@ class HealthRepo(private val context: Context) {
                 nightHr = sleep[d]?.let { lowestInSleep(hr[d].orEmpty() + hr[d.minusDays(1)].orEmpty(), it) },
                 // read up to now: Health Connect fills the time since the watch's last sync with resting burn itself
                 readMin = if (d == today) java.time.LocalTime.now(zone).let { it.hour * 60 + it.minute } else null,
+                kcalHours = kcalHours[d]?.toList(),
                 workouts = workouts[d] ?: emptyList(),
                 load = hr[d]?.let { Scores.load(it, rhr[d], hrMax) },
                 skinTempC = skin[d], vo2max = vo2[d],

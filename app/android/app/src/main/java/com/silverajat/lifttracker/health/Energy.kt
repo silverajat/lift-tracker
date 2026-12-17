@@ -137,9 +137,15 @@ object Energy {
             // never more than MAX_DEFICIT under the burn on any one day (14 Dec, for the recomp: muscle gain suffers on
             // big single-day deficits, fat loss only cares about the week); the part of what's owed that doesn't fit
             // today carries to the next days instead of being dropped (the weight range's nudge is recomputed daily)
+            // and never more than MAX_SURPLUS over it (17 Dec review): catch-up is spread too, so a short week comes back
+            // over the next days, not as one +700 day
             val wanted = pb - owed + nudge
-            val capped = maxOf(wanted, pb - MAX_DEFICIT)
-            carry = if (d >= PLAN_FROM) minOf(capped - wanted, maxOf(owed, 0.0)) else 0.0
+            val capped = wanted.coerceIn(pb - MAX_DEFICIT, pb + MAX_SURPLUS)
+            carry = if (d < PLAN_FROM) 0.0 else when {
+                capped > wanted -> minOf(capped - wanted, maxOf(owed, 0.0))   // still owed: eaten over
+                capped < wanted -> maxOf(capped - wanted, minOf(owed, 0.0))   // still to eat: eaten under
+                else -> 0.0
+            }
             val aim = capped.let { a -> planRange?.invoke(d)?.let { a.coerceIn(it) } ?: a }
             if (d >= today.minusDays(days)) out[d] = aim.roundToInt()
             // before the plan existed nothing was asked of a day, so it's judged against even: otherwise the range's
@@ -176,6 +182,8 @@ object Energy {
     private val PAYBACK = listOf(0.3, 0.2, 0.15, 0.12, 0.1, 0.08, 0.05)
     /** The most a day's aim goes under its planned burn (~10% of a typical day). */
     const val MAX_DEFICIT = 250.0
+    /** The most a day's aim goes over its planned burn for catch-up or the range (more activity adds on top). */
+    const val MAX_SURPLUS = 300.0
     /** The day this plan (payback of deviations and the weight range) started. */
     private val PLAN_FROM: LocalDate = LocalDate.of(2026, 12, 12)
 
@@ -253,6 +261,11 @@ object Energy {
         val wakeMin: Int? = null,
         /** Jumps on the scale read as water, not fat ([WaterSteps]): taken out of the weigh-ins the burn and range use. */
         val water: List<WaterSteps.Step> = emptyList(),
+        /**
+         * The Fitbit's typical burn by each hour of the day (25 values, kcal from midnight to hour 0..24; the median of
+         * the last 2 weeks), when there are 5+ days of it: today's extra burn is what's above this by now.
+         */
+        val burnByHour: List<Double>? = null,
     ) {
         fun burned(fitbitKcal: Double) = (fitbitKcal * k).roundToInt()
         /**
@@ -263,6 +276,14 @@ object Energy {
          */
         fun burnedToday(minutesNow: Int): Int {
             val soFar = todayFitbitSoFar ?: return (typicalFitbit * k).roundToInt()
+            // a usual day plus whatever's above a usual day by this time (17 Dec review: spreading the usual day evenly
+            // over the waking hours took a usual morning gym session for +400 extra, which then shrank ~30 kcal an hour)
+            burnByHour?.takeIf { it.size == 25 }?.let { p ->
+                val m = (todayReadMin?.coerceAtMost(minutesNow) ?: minutesNow).coerceIn(0, 1440)
+                val h = m / 60
+                val usualByNow = if (h >= 24) p[24] else p[h] + (p[h + 1] - p[h]) * (m % 60) / 60.0
+                return ((typicalFitbit + soFar - usualByNow) * k).roundToInt()
+            }
             val avg = typicalFitbit / 1440
             val sl = sleepMin.coerceIn(300, 660)
             val awakeRate = (1440 - ASLEEP_RATE * sl) / (1440 - sl)
@@ -321,6 +342,13 @@ object Energy {
             .sorted().let { if (it.size >= 3) it[it.size / 2] else 23 * 60 }
         val sleepLen = nights.map { java.time.Duration.between(it.start, it.end).toMinutes().toInt() }.sorted().let { if (it.size >= 3) it[it.size / 2] else 480 }
         fun eaten(d: LocalDate) = meals[d]?.takeIf { it.isNotEmpty() }?.let { MealStore.totals(it).kcal }
+        // the usual day hour by hour: the median, at each hour, of how much the last 2 weeks' worn days had burned by then
+        val burnByHour = health.filterKeys { it < today && it >= today.minusDays(14) && it in fitbitDays }.values
+            .mapNotNull { h -> h.kcalHours?.takeIf { it.size == 24 && it.sum() > 1000 } }
+            .takeIf { it.size >= 5 }?.let { ds ->
+                val cum = ds.map { h -> h.runningFold(0.0) { a, b -> a + b } }
+                (0..24).map { i -> median(cum.map { it[i] }.sorted()) }
+            }
 
         // start the day of the first weigh-in in the window
         val first = scale.keys.minOrNull()
@@ -412,7 +440,7 @@ object Energy {
             maintenance = maint, scaleSet = anchor != null,
             scaleNet4w = out.takeLast(28).let { w -> w.firstOrNull { it.trendKg != null }?.trendKg?.let { t0 -> trendNow?.let { ((it - t0) * KCAL_PER_KG / w.size.coerceAtLeast(1)).roundToInt() } } },
             bedClock = bedClock, sleepMin = sleepLen,
-            water = water,
+            water = water, burnByHour = burnByHour,
         )
     }
 }
