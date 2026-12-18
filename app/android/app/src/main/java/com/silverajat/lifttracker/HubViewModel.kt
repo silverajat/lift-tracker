@@ -282,7 +282,8 @@ class HubViewModel(app: Application) : AndroidViewModel(app) {
             // full 31 days at most once a day, or when there's no saved copy yet.
             val saved = cache.load()
             // and a full re-read once a day, so a day cached part-way through gets its final numbers
-            val all = full || saved == null || saved.days.size < 20 || System.currentTimeMillis() - saved.fullMs > 24 * 3600_000L
+            val all = full || saved == null || saved.days.size < 20 || System.currentTimeMillis() - saved.fullMs > 24 * 3600_000L ||
+                com.silverajat.lifttracker.health.HealthCache.needsHours(saved.days, saved.fullMs)
             val fresh = withContext(Dispatchers.IO) { runCatching { health.days(if (all) FIRST_DAYS else 3, _hrMax.value) }.getOrDefault(emptyList()) }
             if (fresh.isEmpty() && _days.value.isNotEmpty()) { _healthState.value = HealthState.OK; return@launch }
             // merged into the saved copy even on a full read, so a kind of data that failed to read keeps its history

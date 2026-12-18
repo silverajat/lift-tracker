@@ -109,4 +109,17 @@ class HealthCache(root: File) {
             kcalHours = o.optJSONArray("kh")?.let { a -> (0 until a.length()).map { a.getDouble(it) } }?.takeIf { it.size == 24 },
         )
     }
+
+    companion object {
+        /**
+         * The saved copy has the burn hour by hour for fewer than 5 of the last 2 weeks (18 Dec: the quick 3-day re-read
+         * only fetches 2 days of it, so until the next daily full read today's extra burn fell back to the old projection,
+         * which took a usual morning gym session for +180): re-read everything now.
+         */
+        fun needsHours(days: List<HealthDay>, fullMs: Long, today: LocalDate = LocalDate.now()): Boolean =
+                // at most once an hour, in case Health Connect can't give it at all
+                System.currentTimeMillis() - fullMs > 3600_000L &&
+                days.count { it.date < today && it.date >= today.minusDays(14) && it.kcalHours != null } < 5 &&
+                days.count { it.date < today && it.date >= today.minusDays(14) && (it.kcalTotal ?: 0.0) > 1000 } >= 5
+    }
 }

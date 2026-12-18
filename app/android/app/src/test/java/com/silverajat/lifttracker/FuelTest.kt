@@ -315,4 +315,15 @@ class FuelTest {
         assertTrue(nets.toString(), nets.drop(2).all { it <= Energy.MAX_SURPLUS + 1 })
         assertEquals(0.0, nets.sum().toDouble(), 30.0)
     }
+
+    @Test fun aMissingHourByHourHistoryIsReadStraightAway() {
+        val today = LocalDate.of(2026, 12, 18)
+        fun day(i: Int, hours: Boolean) = com.silverajat.lifttracker.health.HealthDay(today.minusDays(i.toLong()), 9000, 2400.0, 700.0, 55, 60.0, 97.0, 15.0,
+            null, emptyList(), null, kcalHours = if (hours) List(24) { 100.0 } else null)
+        val old = System.currentTimeMillis() - 2 * 3600_000L
+        val HC = com.silverajat.lifttracker.health.HealthCache
+        assertTrue(HC.needsHours((1..14).map { day(it, it <= 2) }, old, today))         // only the quick read's 2 days
+        assertTrue(!HC.needsHours((1..14).map { day(it, true) }, old, today))           // all there
+        assertTrue(!HC.needsHours((1..14).map { day(it, false) }, System.currentTimeMillis(), today))   // read just now
+    }
 }

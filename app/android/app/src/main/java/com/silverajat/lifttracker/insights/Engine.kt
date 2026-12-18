@@ -229,10 +229,12 @@ object InsightEngine {
             if (!canHealth) return emptyList()
             val saved = hcache.load()
             // same rule as the app: saved copy under 30 minutes old is used as is
-            if (saved != null && saved.days.size >= 20 && System.currentTimeMillis() - saved.savedMs < com.silverajat.lifttracker.SYNC_EVERY_MS) {
+            if (saved != null && saved.days.size >= 20 && System.currentTimeMillis() - saved.savedMs < com.silverajat.lifttracker.SYNC_EVERY_MS &&
+                !com.silverajat.lifttracker.health.HealthCache.needsHours(saved.days, saved.fullMs)) {
                 daysCache = saved.days; return saved.days
             }
-            val full = saved == null || saved.days.size < 20 || System.currentTimeMillis() - saved.fullMs > 24 * 3600_000L
+            val full = saved == null || saved.days.size < 20 || System.currentTimeMillis() - saved.fullMs > 24 * 3600_000L ||
+                com.silverajat.lifttracker.health.HealthCache.needsHours(saved.days, saved.fullMs)
             val fresh = runCatching { health.days(if (full) com.silverajat.lifttracker.FIRST_DAYS else 3, hrMax) }.getOrDefault(emptyList())
             val d = if (fresh.isEmpty()) saved?.days.orEmpty() else if (saved == null) fresh else hcache.merge(saved.days, fresh)
             if (fresh.isNotEmpty()) hcache.save(d, full && fresh.any { it.kcalTotal != null })
