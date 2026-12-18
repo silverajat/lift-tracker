@@ -245,7 +245,7 @@ object InsightEngine {
         suspend fun weights(): List<com.silverajat.lifttracker.meals.WeightEntry> {
             val mine = meals.weights()
             val have = mine.map { it.date }.toSet()
-            val scale = if (canHealth) health.weights(120).groupBy { it.first.atZone(zone).toLocalDate() }
+            val scale = if (canHealth) health.weights(70).groupBy { it.first.atZone(zone).toLocalDate() }
                 .map { (d, v) -> com.silverajat.lifttracker.meals.WeightEntry(d, v.minBy { it.first }.second, 0) } else emptyList()
             return (mine + scale.filter { it.date !in have }).sortedBy { it.date }
         }

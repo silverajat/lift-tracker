@@ -293,7 +293,7 @@ class HubViewModel(app: Application) : AndroidViewModel(app) {
             // a full read only counts as done when calories came back
             withContext(Dispatchers.IO) { cache.save(d, all && fresh.any { it.kcalTotal != null }) }
             // weigh-ins from a smart scale (via Google Health), one per day
-            scaleWeights = withContext(Dispatchers.IO) { health.weights(120) }
+            scaleWeights = withContext(Dispatchers.IO) { health.weights(70) }
                 .groupBy { it.first.atZone(zone).toLocalDate() }.map { (day, v) -> WeightEntry(day, v.minBy { it.first }.second, 0) }
             _weights.value = allWeights()
             refreshAnalysis()

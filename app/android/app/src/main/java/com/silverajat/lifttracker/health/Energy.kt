@@ -343,8 +343,10 @@ object Energy {
         val sleepLen = nights.map { java.time.Duration.between(it.start, it.end).toMinutes().toInt() }.sorted().let { if (it.size >= 3) it[it.size / 2] else 480 }
         fun eaten(d: LocalDate) = meals[d]?.takeIf { it.isNotEmpty() }?.let { MealStore.totals(it).kcal }
         // the usual day hour by hour: the median, at each hour, of how much the last 2 weeks' worn days had burned by then
-        val burnByHour = health.filterKeys { it < today && it >= today.minusDays(14) && it in fitbitDays }.values
+        val hourly = health.filterKeys { it < today && it >= today.minusDays(14) && it in fitbitDays }.values
             .mapNotNull { h -> h.kcalHours?.takeIf { it.size == 24 && it.sum() > 1000 } }
+        val hourDays = hourly.size
+        val burnByHour = hourly
             .takeIf { it.size >= 5 }?.let { ds ->
                 val cum = ds.map { h -> h.runningFold(0.0) { a, b -> a + b } }
                 (0..24).map { i -> median(cum.map { it[i] }.sorted()) }
@@ -425,7 +427,9 @@ object Energy {
             first == null -> "Weigh in each morning (after the toilet, before food). Net calories get checked against your weight from week 2."
             scale.size < 7 || loggedRecent.size < 5 -> "Still learning: needs ~a week of weigh-ins and logged days. Until then burn = the Fitbit's number."
             conf < 50 -> "Early estimate: water and glycogen swings blur the first 2 weeks."
-            else -> "Checked against ${scale.size} weigh-ins and ${out.count { it.logged }} logged days."
+            else -> "Checked against ${scale.size} weigh-ins and ${out.count { it.logged }} logged days." +
+                // whether today's extra burn is judged hour by hour yet (18 Dec: so it can be seen, not guessed)
+                (if (burnByHour != null) " Today's extra burn: checked hour by hour ($hourDays days)." else " Today's extra burn: hour-by-hour history not loaded yet ($hourDays of 5 days).")
         }
         return Result(
             k = kEff, kSd = kSd, confidence = conf,
