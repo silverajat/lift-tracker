@@ -430,4 +430,21 @@ class MealPartsTest {
             assertTrue(small.none { it.food.id == "makhana" } && small.any { it.food.id == "coconut_water" })
         } finally { m.home = false; m.places = emptyMap(); fuel.set(emptyMap()) }
     }
+
+    @Test fun homeShakeInUltraMilkFrom18Dec() {
+        val m = com.silverajat.lifttracker.meals.MealPlan
+        try {
+            m.home = true; m.places = emptyMap()
+            val after = m.day(java.time.LocalDate.of(2026, 12, 21))
+            assertEquals(1, after.count { it.food.id == "home_shake_um" })
+            assertTrue(after.none { it.food.id == "home_shake" })
+            val um = Foods.get("home_shake_um").macros
+            assertEquals(240.0, um.kcal, 1.0)       // 130 whey + 110 milk
+            assertEquals(32.0, um.protein, 0.1)
+            assertEquals(5.0, um.fat, 0.1)
+            // days before keep the skim-milk shake, and shakes already logged keep their numbers
+            assertEquals(1, m.day(java.time.LocalDate.of(2026, 12, 14)).count { it.food.id == "home_shake" })
+            assertEquals(205.0, Foods.get("home_shake").macros.kcal, 1.0)
+        } finally { m.home = false; m.places = emptyMap() }
+    }
 }

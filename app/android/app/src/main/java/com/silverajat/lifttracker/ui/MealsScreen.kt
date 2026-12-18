@@ -358,7 +358,7 @@ private fun PlanTable(plan: List<com.silverajat.lifttracker.meals.PlannedItem>, 
 
 /** What goes in a dish of parts, as planned: "85 g red rice, 150 g sweet potato, …" (null for a single food or the shake). */
 private fun recipe(f: Food): String? {
-    if (f.id == "shake" || f.id == "home_shake") return null
+    if (f.id == "shake" || f.id == "home_shake" || f.id == "home_shake_um") return null
     val w = if (f.parts.isEmpty()) Foods.withAmounts(f, null) else f
     if (w.parts.size < 2) return null
     fun n(v: Double) = if (v == Math.floor(v)) "%.0f".format(v) else "%.1f".format(v)
@@ -391,6 +391,7 @@ private fun short(f: Food): String = when (f.id) {
     "home_bowl_sport" -> "Dinner bowl, more rice"
     "home_dal_bowl" -> "Roti and sabzi"
     "home_shake" -> "Shake"
+    "home_shake_um" -> "Shake"
     "home_bread" -> "Bread"
     "weetbix", "weetbix_bowl" -> "Weet-Bix"
     "weetbix_extra" -> "More Weet-Bix"
