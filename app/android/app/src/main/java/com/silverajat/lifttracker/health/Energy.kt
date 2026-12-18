@@ -164,8 +164,8 @@ object Energy {
      * minus this, so the Net tab, bars and notifications judge against the same burn the aim assumed (12 Dec: judging
      * against the live projection instead showed "156 carries" on a day that was on plan).
      */
-    fun plannedBurn(e: Result, date: LocalDate, nowMin: Int? = null): Double =
-        plannedBurn(e, e.days.associate { it.date to (it.fitbit ?: e.typicalFitbit) }, date, java.time.LocalDate.now(),
+    fun plannedBurn(e: Result, date: LocalDate, nowMin: Int? = null, today: LocalDate = java.time.LocalDate.now()): Double =
+        plannedBurn(e, e.days.associate { it.date to (it.fitbit ?: e.typicalFitbit) }, date, today,
             nowMin ?: java.time.LocalTime.now().let { it.hour * 60 + it.minute })
     private fun plannedBurn(e: Result, fitbit: Map<LocalDate, Double>, d: LocalDate, today: LocalDate, nowMin: Int): Double {
         val recent = (1L..14L).mapNotNull { fitbit[d.minusDays(it)] }.sorted()
@@ -211,10 +211,24 @@ object Energy {
     fun saveServed(saved: Map<LocalDate, Int>, d: LocalDate, aimNet: Int): String =
         (saved + (d to aimNet)).filterKeys { it > d.minusDays(21) }.toSortedMap().entries.joinToString(",") { "${it.key}=${it.value}" }
 
-    fun aimNet(e: Result, date: LocalDate, nowMin: Int? = null): Int {
+    fun aimNet(e: Result, date: LocalDate, nowMin: Int? = null, today: LocalDate = java.time.LocalDate.now()): Int {
         if (date < PLAN_FROM) return 0   // nothing was asked of days before the plan
         val aim = com.silverajat.lifttracker.meals.ActivityFuel.aim(date) ?: return 0
-        return (aim - plannedBurn(e, date, nowMin)).roundToInt()
+        return (aim - plannedBurn(e, date, nowMin, today)).roundToInt()
+    }
+
+    /** Today's aim against a usual day's burn (today's extra burn included): what the Log tab's line shows. */
+    fun aimVsUsual(e: Result, date: LocalDate): Int? =
+        com.silverajat.lifttracker.meals.ActivityFuel.aim(date)?.let { (it - e.k * e.typicalFitbit).roundToInt() }
+
+    /**
+     * The clock for a plan run of [today] (18 Dec review: a background run that crossed midnight worked out "today" with
+     * the next day's clock, read the whole day as extra burn and saved a served aim ~+600 too high): now's minute, or
+     * the end of the day once it's over, and whether today is still today.
+     */
+    fun clockFor(today: LocalDate): Pair<Int, Boolean> {
+        val now = java.time.LocalDateTime.now()
+        return if (now.toLocalDate() == today) (now.hour * 60 + now.minute) to true else 1440 to false
     }
 
     /**

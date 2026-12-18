@@ -103,7 +103,9 @@ fun MealsScreen(hub: HubViewModel, startOnLog: Boolean = false) {
     // today's aim against a usual day's plan (what you ate doesn't change it: that's the Net tab's verdict)
     // vs today's usual burn, the same "by design" figure the Net tab judges by (17 Dec review: against the menu's total it
     // read +357 on a day asking ~+200)
-    val adjusted = remember(date, planHome, fuel, analysis) { analysis?.energy?.let { com.silverajat.lifttracker.health.Energy.aimNet(it, date) } ?: 0 }
+    // vs a usual day's burn, today's extra burn included (18 Dec review: without it a walking day added 2 rotis with
+    // the line still near 0)
+    val adjusted = remember(date, planHome, fuel, analysis) { analysis?.energy?.let { com.silverajat.lifttracker.health.Energy.aimVsUsual(it, date) } ?: 0 }
 
     var editing by remember { mutableStateOf<MealEntry?>(null) }
     var timing by remember { mutableStateOf<MealEntry?>(null) }

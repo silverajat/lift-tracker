@@ -245,7 +245,7 @@ object InsightEngine {
         suspend fun weights(): List<com.silverajat.lifttracker.meals.WeightEntry> {
             val mine = meals.weights()
             val have = mine.map { it.date }.toSet()
-            val scale = if (canHealth) health.weights(70).groupBy { it.first.atZone(zone).toLocalDate() }
+            val scale = if (canHealth) health.weightsUpTo120().groupBy { it.first.atZone(zone).toLocalDate() }
                 .map { (d, v) -> com.silverajat.lifttracker.meals.WeightEntry(d, v.minBy { it.first }.second, 0) } else emptyList()
             return (mine + scale.filter { it.date !in have }).sortedBy { it.date }
         }
@@ -253,11 +253,12 @@ object InsightEngine {
             // the plan in notifications matches the app's (activity-matched maintenance)
             val en = com.silverajat.lifttracker.health.Energy
             val served = en.parseServed(prefs.getString("served_aims", null))
+            val (nowMin, stillToday) = en.clockFor(today)
             com.silverajat.lifttracker.meals.ActivityFuel.set(
-                en.planGaps(a.energy, today, planRange = { com.silverajat.lifttracker.meals.MealPlan.range(it) },
+                en.planGaps(a.energy, today, nowMin = nowMin, planRange = { com.silverajat.lifttracker.meals.MealPlan.range(it) },
                     trendOf = com.silverajat.lifttracker.health.WeightTrend.points(com.silverajat.lifttracker.health.WaterSteps.apply(w.sortedBy { it.date }, a.energy.water), today).associate { it.date to it.trend }::get,
                     served = served))
-            prefs.edit().putString("served_aims", en.saveServed(served, today, en.aimNet(a.energy, today))).apply()
+            if (stillToday) prefs.edit().putString("served_aims", en.saveServed(served, today, en.aimNet(a.energy, today, nowMin, today))).apply()
         } }
 
         // Fitbit battery (Google Health, at most hourly): low, or not enough for the night

@@ -374,6 +374,20 @@ class HealthRepo(private val context: Context) {
         }.getOrDefault(emptyList())
     }
 
+    /**
+     * The last 70 days of weigh-ins, plus 70-120 days back read on their own (18 Dec review: the water steps look back
+     * 110 days; asking for 120 days in one read came back short, 34 weigh-ins for 58, so the older part can only add).
+     */
+    suspend fun weightsUpTo120(): List<Pair<Instant, Double>> {
+        val recent = weights(70)
+        if (HealthPermission.getReadPermission(WeightRecord::class) !in granted()) return recent
+        val older = runCatching {
+            readAll(WeightRecord::class, Instant.now().minus(Duration.ofDays(120)), Instant.now().minus(Duration.ofDays(70)))
+                .map { it.time to it.weight.inKilograms }
+        }.getOrDefault(emptyList())
+        return older + recent
+    }
+
     private fun summarise(s: SleepSessionRecord): SleepSummary {
         fun mins(types: Set<Int>) = s.stages.filter { it.stage in types }
             .sumOf { Duration.between(it.startTime, it.endTime).toMinutes() }.toInt()

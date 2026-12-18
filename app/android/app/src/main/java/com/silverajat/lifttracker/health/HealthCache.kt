@@ -117,8 +117,9 @@ class HealthCache(root: File) {
          * which took a usual morning gym session for +180): re-read everything now.
          */
         fun needsHours(days: List<HealthDay>, fullMs: Long, today: LocalDate = LocalDate.now()): Boolean =
-                // at most once an hour, in case Health Connect can't give it at all
-                System.currentTimeMillis() - fullMs > 3600_000L &&
+                // at most every 6 hours, in case Health Connect can't give it at all (18 Dec review: hourly was ~24
+                // full 90-day reads a day)
+                System.currentTimeMillis() - fullMs > 6 * 3600_000L &&
                 days.count { it.date < today && it.date >= today.minusDays(14) && it.kcalHours != null } < 5 &&
                 days.count { it.date < today && it.date >= today.minusDays(14) && (it.kcalTotal ?: 0.0) > 1000 } >= 5
     }
