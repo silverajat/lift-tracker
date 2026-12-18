@@ -280,9 +280,21 @@ object Energy {
             // over the waking hours took a usual morning gym session for +400 extra, which then shrank ~30 kcal an hour)
             burnByHour?.takeIf { it.size == 25 }?.let { p ->
                 val m = (todayReadMin?.coerceAtMost(minutesNow) ?: minutesNow).coerceIn(0, 1440)
-                val h = m / 60
-                val usualByNow = if (h >= 24) p[24] else p[h] + (p[h + 1] - p[h]) * (m % 60) / 60.0
-                return ((typicalFitbit + soFar - usualByNow) * k).roundToInt()
+                fun at(c: List<Double>, x: Int): Double {
+                    val t = x.coerceIn(0, 1440); val h = t / 60
+                    return if (h >= 24) c[24] else c[h] + (c[h + 1] - c[h]) * (t % 60) / 60.0
+                }
+                val extra = soFar - at(p, m)
+                // 2 hours' leeway for when in the day it happens (18 Dec): the usual day's activity (what it burns above a
+                // quiet waking hour) due in the next 2 hours, done early, isn't extra (a walk at 11 for the usual one at
+                // 1 added 2 rotis at noon); nor is that of the last 2 hours, not done yet, a quieter day. Real extra
+                // outside the usual activity counts in full, straight away.
+                val inc = (0 until 24).map { p[it + 1] - p[it] }
+                val quiet = inc.subList(7, 23).sorted().let { it[it.size / 4] }
+                val act = inc.map { maxOf(0.0, it - quiet) }.runningFold(0.0) { a, b -> a + b }
+                val shifted = if (extra > 0) maxOf(0.0, extra - (at(act, m + 120) - at(act, m)))
+                    else minOf(0.0, extra + (at(act, m) - at(act, m - 120)))
+                return ((typicalFitbit + shifted) * k).roundToInt()
             }
             val avg = typicalFitbit / 1440
             val sl = sleepMin.coerceIn(300, 660)

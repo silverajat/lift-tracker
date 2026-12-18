@@ -326,4 +326,21 @@ class FuelTest {
         assertTrue(!HC.needsHours((1..14).map { day(it, true) }, old, today))           // all there
         assertTrue(!HC.needsHours((1..14).map { day(it, false) }, System.currentTimeMillis(), today))   // read just now
     }
+
+    @Test fun activityDoneUpTo2HoursEarlyOrLateIsntExtraOrLess() {
+        // a usual day: asleep to 7 (60 an hour), 100 an hour awake, the after-lunch walk 13-14 (250)
+        val hours = (0 until 24).map { h -> if (h < 7) 60.0 else if (h == 13) 250.0 else 100.0 }
+        val p = hours.runningFold(0.0) { a, b -> a + b }
+        val r = result(emptyMap()).copy(typicalFitbit = p[24], burnByHour = p)
+        fun burned(soFar: Double, m: Int) = r.copy(todayFitbitSoFar = soFar, todayReadMin = m).burnedToday(m).toDouble()
+        // the walk at 11 instead of 1: not extra at noon, nor after 1 when the usual one didn't happen
+        assertEquals(p[24], burned(p[12] + 150, 12 * 60), 1.0)
+        assertEquals(p[24], burned(p[15], 15 * 60), 1.0)
+        // the walk at 3 instead of 1: not a quieter day at 2
+        assertEquals(p[24], burned(p[14] - 150, 14 * 60), 1.0)
+        // a second walk at 4: extra, in full, straight away
+        assertEquals(p[24] + 150, burned(p[17] + 150, 17 * 60), 1.0)
+        // a 400 kcal run at 9 AM, no usual activity due till 1: in full
+        assertEquals(p[24] + 400, burned(p[10] + 400, 10 * 60), 1.0)
+    }
 }
