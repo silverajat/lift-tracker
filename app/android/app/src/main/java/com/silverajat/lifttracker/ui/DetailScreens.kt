@@ -213,17 +213,29 @@ fun RecoveryDetail(a: Analysis.Result?, days: List<HealthDay>, onBack: () -> Uni
         val hrv = hd.map { it.hrvMs }
         block("Heart rate variability") {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                hd.lastOrNull()?.hrvMs?.let { Text("${it.roundToInt()} ms last night", style = MaterialTheme.typography.titleMedium) }
                 val b = baseOf(hrv.filterNotNull().dropLast(1).map { ln(it) })
+                hrv.lastOrNull { it != null }?.let { v ->
+                    Text("${v.roundToInt()} ms" + (b?.let { " · normal %d-%d".format(exp(it.first - it.second).roundToInt(), exp(it.first + it.second).roundToInt()) } ?: ""),
+                        style = MaterialTheme.typography.titleMedium)
+                }
                 TrendLine(hrv, Plate.Green, b?.let { exp(it.first - it.second) to exp(it.first + it.second) })
                 Axis(hd.firstOrNull()?.date)
             }
         }
-        block("Resting heart rate") {
+        // the heart rate the recovery score uses (19 Dec): the lowest 10-minute average asleep once there are 5 nights of
+        // it, else Fitbit's resting heart rate
+        val night = hd.map { it.nightHr?.toDouble() }
+        val useNight = night.count { it != null } >= 5
+        val hr = if (useNight) night else hd.map { it.restingHr?.toDouble() }
+        block(if (useNight) "Lowest heart rate asleep" else "Resting heart rate") {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                hd.lastOrNull()?.restingHr?.let { Text("$it bpm", style = MaterialTheme.typography.titleMedium) }
-                val rhr = hd.map { it.restingHr?.toDouble() }
-                TrendLine(rhr, Plate.Red, baseOf(rhr.filterNotNull().dropLast(1))?.let { it.first - it.second to it.first + it.second })
+                val b = baseOf(hr.filterNotNull().dropLast(1))
+                hr.lastOrNull { it != null }?.let { v ->
+                    Text("${v.roundToInt()} bpm" + (b?.let { " · normal %d-%d".format((it.first - it.second).roundToInt(), (it.first + it.second).roundToInt()) } ?: ""),
+                        style = MaterialTheme.typography.titleMedium)
+                }
+                TrendLine(hr, Plate.Red, b?.let { it.first - it.second to it.first + it.second })
+                if (useNight) hd.lastOrNull { it.restingHr != null }?.restingHr?.let { Text("Fitbit resting $it bpm", color = C.Muted) }
                 Axis(hd.firstOrNull()?.date)
             }
         }
