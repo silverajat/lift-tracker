@@ -563,6 +563,9 @@ object MealPlan {
     /** The day's plan before any change for activity. */
     fun baseTotal(date: LocalDate): Double = baseDay(date, homeOn(date)).filter { !it.optional }.sumOf { it.food.macros.kcal }
 
+    /** The day's usual plan, before any trims or additions: what's always on offer to log (20 Dec). */
+    fun usual(date: LocalDate): List<PlannedItem> = baseDay(date, homeOn(date))
+
     /**
      * Fills a gap with food you'd eat anyway, carbs only, protein and fat untouched: weighed foods change in 5 g
      * steps (10 g of Weet-Bix instead of 30), counted ones (a banana, a roti) come or go whole, so it lands within about

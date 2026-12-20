@@ -232,6 +232,7 @@ fun MealsScreen(hub: HubViewModel, startOnLog: Boolean = false) {
 
                         // what's still to come here ([plan] is only that), as planned
                         val loggedIds = logged.mapNotNull { it.foodId }.toSet()
+                        val usualHere = remember(date, planHome) { MealPlan.usual(date).filter { it.slot == slot && !MealPlan.isExtra(it.food.id) }.map { it.food } }
                         val mainLogged = logged.any { it.foodId == null || !MealPlan.isExtra(it.foodId) }
                         val options: List<Food> = when {
                             // a main: the choice of mains until one is logged (an extra logged first doesn't count);
@@ -246,9 +247,11 @@ fun MealsScreen(hub: HubViewModel, startOnLog: Boolean = false) {
                             }
                             slot == Slot.EXTRA -> listOf(Foods.get("meiji"), Foods.get("konjac"))
                             // the bowl: what's still to come first, then any of your fruits
-                            slot == Slot.YOGHURT -> (plannedHere.map { it.food } + MealPlan.allFruits.map { Foods.get(it) }.filter { it.id !in loggedIds })
+                            // (20 Dec: and the usual items even when today's plan trimmed them away, so the oats can still be added)
+                            slot == Slot.YOGHURT -> (plannedHere.map { it.food } + usualHere.filter { it.id !in loggedIds } +
+                                MealPlan.allFruits.map { Foods.get(it) }.filter { it.id !in loggedIds })
                                 .distinctBy { it.id }
-                            else -> plannedHere.map { it.food }
+                            else -> (plannedHere.map { it.food } + usualHere.filter { it.id !in loggedIds }).distinctBy { it.id }
                         }
                         val suggested = if (isMain) plannedHere.firstOrNull { !MealPlan.isExtra(it.food.id) }?.food?.id else null
                         if (options.isNotEmpty()) {
