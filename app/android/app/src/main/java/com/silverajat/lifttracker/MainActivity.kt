@@ -248,6 +248,9 @@ class MainActivity : ComponentActivity() {
         super.onStop()
         val screenOn = getSystemService(android.os.PowerManager::class.java)?.isInteractive ?: true
         if (screenOn && !isChangingConfigurations) garden.leftApp()
+        // let go of the pod when the app goes to the background with no workout running (21 Dec: left on the Gym tab,
+        // the app held a fast connection open for days and the 40 mAh battery went 50% to 15% sitting on a desk)
+        if (!isChangingConfigurations) vm.leftApp()
     }
 
     override fun onStart() {
@@ -257,6 +260,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        if (wantPod) vm.wantPod(true)   // back on the Gym tab: cancel a pending let-go
         if (wantPod && vm.pod.hasPermissions()) vm.pod.connect()
         hub.refreshHealth()
         hub.reloadInsights()

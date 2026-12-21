@@ -843,6 +843,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      * The pod stays connected only while you're in the gym part of the app or a workout is open: a phone holding the
      * link all day costs the pod far more battery than anything else it does. Leaving lets any sync finish first.
      */
+    /** The app went to the background: keep the pod only for a workout that's running. */
+    fun leftApp() {
+        if (_session.value == null) wantPod(false)
+    }
+
     fun wantPod(on: Boolean) {
         releaseJob?.cancel()
         if (on) return
