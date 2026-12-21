@@ -577,7 +577,8 @@ object MealPlan {
      *    bowl, another banana and another slice of bread with honey in the afternoon, then extra rice at dinner
      *    (up to ~+790, for a sport-heavy term).
      *  - Home, less: breakfast honey, the breakfast bread, sweet potato down to 50 g, makhana, then dinner rice down
-     *    to 70 g dry (up to ~-400). More: the bigger rice bowl (+147), up to 3 more rotis, then another banana.
+     *    to 70 g dry (up to ~-400). More: the bigger rice bowl (+147), up to 3 more rotis, another banana, then the
+     *    bowl's oats up to 60 g.
      */
     private fun adjust(items: List<PlannedItem>, gap: Double, noAdding: Set<Slot>, home: Boolean): List<PlannedItem> {
         if (kotlin.math.abs(gap) < 15) return items
@@ -657,10 +658,26 @@ object MealPlan {
             out.add(i + 1, PlannedItem(slot, f))
             g -= f.macros.kcal
         }
+        /** Weighed food already planned: up by what's left of the gap, in 5 g steps, to [max] g. */
+        fun grow(slot: Slot, id: String, part: String, max: Double) {
+            if (g < 7 || slot in noAdding) return
+            val i = at(slot, id); if (i < 0) return
+            val f = out[i].food
+            val cur = amount(f, part)
+            val perG = Foods.withAmounts(f, f.amounts + (part to cur + 1)).macros.kcal - f.macros.kcal
+            if (perG <= 0) return
+            val to = (Math.round((cur + g / perG) / 5.0) * 5.0).coerceIn(cur, max)
+            if (to == cur) return
+            g += f.macros.kcal
+            val nf = Foods.withAmounts(f, f.amounts + (part to to)); out[i] = out[i].copy(food = nf); g -= nf.macros.kcal
+        }
         if (home) {
             if (g >= 0.75 * (kcal("home_bowl_sport") - kcal("home_bowl"))) swap("home_bowl", "home_bowl_sport")
             more("roti_extra", "roti", 3.0, Slot.LUNCH, "home_dal_bowl", step = 1.0)
             one("banana_extra", Slot.SNACK)
+            // then the bowl's oats, up to 60 g (21 Dec: with lunch eaten the rotis can't come, and a day 204 short of its
+            // aim had nowhere to put it)
+            grow(Slot.YOGHURT, "oats", "g", 60.0)
             // less (14 Dec): a little from each of the makhana, the bowl's oats, sweet potato (down to 50 g) and dinner
             // rice (never under 70 g dry), so every meal stays; the carbs before training only after all of those
             spread(Triple(Slot.SNACK, "makhana", "g" to 0.0), Triple(Slot.YOGHURT, "oats", "g" to 0.0),

@@ -447,4 +447,20 @@ class MealPartsTest {
             assertEquals(205.0, Foods.get("home_shake").macros.kcal, 1.0)
         } finally { m.home = false; m.places = emptyMap() }
     }
+
+    @Test fun aBigHomeDayFillsTheBowlsOatsLast() {
+        val m = com.silverajat.lifttracker.meals.MealPlan
+        val fuel = com.silverajat.lifttracker.meals.ActivityFuel
+        val d = java.time.LocalDate.of(2026, 12, 22)
+        try {
+            m.home = true; m.places = emptyMap()
+            val base = m.plannedTotal(d).kcal
+            fuel.set(mapOf(d to (base + 700).toInt()))
+            val day = m.day(d)
+            val oats = day.single { it.slot == slot("YOGHURT") && it.food.id == "oats" }
+            assertTrue(oats.food.amounts.getValue("g") > 30.0)
+            assertTrue(oats.food.amounts.getValue("g") <= 60.0)
+            assertEquals(700.0, m.plannedTotal(d).kcal - base, 60.0)
+        } finally { m.home = false; m.places = emptyMap(); fuel.set(emptyMap()) }
+    }
 }
