@@ -43,6 +43,8 @@
     <!-- reminders: on time to the minute, and set again after a restart -->
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Prep Bench study blocks from the calendar (asked only when that setting is turned on) -->
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
 
     <queries>
         <package android:name="com.google.android.apps.healthdata" />

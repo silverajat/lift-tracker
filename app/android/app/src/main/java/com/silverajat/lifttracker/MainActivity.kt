@@ -264,5 +264,6 @@ class MainActivity : ComponentActivity() {
         if (wantPod && vm.pod.hasPermissions()) vm.pod.connect()
         hub.refreshHealth()
         hub.reloadInsights()
+        garden.importPrepBench()   // Prep Bench study blocks from the calendar (does nothing unless switched on)
     }
 }

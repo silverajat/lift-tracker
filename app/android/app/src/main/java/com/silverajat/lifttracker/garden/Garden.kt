@@ -223,6 +223,19 @@ class FocusStore(root: File) {
         o.put("done", a); write(o)
     }
 
+    /** Prep Bench block ids already added once (so a block deleted in Life isn't added back). */
+    fun pbSeen(): Set<String> = runCatching {
+        val a = read().optJSONArray("pbSeen") ?: return emptySet()
+        (0 until a.length()).map { a.getString(it) }.toSet()
+    }.getOrDefault(emptySet())
+
+    fun addPbSeen(ids: Collection<String>) {
+        if (ids.isEmpty()) return
+        val o = read()
+        val all = (pbSeen() + ids).toList().takeLast(2000)
+        o.put("pbSeen", JSONArray().apply { all.forEach { put(it) } }); write(o)
+    }
+
     fun active(): ActiveFocus? = runCatching {
         val o = read().optJSONObject("active") ?: return null
         ActiveFocus(Area.valueOf(o.getString("area")), o.optString("label"), o.getLong("start"), o.optLong("away"),

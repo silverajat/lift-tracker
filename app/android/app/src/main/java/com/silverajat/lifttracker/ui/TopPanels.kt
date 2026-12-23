@@ -110,6 +110,7 @@ fun SettingsScreen(hub: HubViewModel, vm: com.silverajat.lifttracker.AppViewMode
         item {
             Group("Focus timer") {
                 PrefToggle(prefs, GardenViewModel.PAUSE_AWAY, "Pause while I'm in other apps", "Locking the phone doesn't pause it")
+                PrepBenchToggle(prefs)
             }
         }
         if (vm != null) item {
@@ -155,6 +156,25 @@ private fun Group(title: String, content: @Composable () -> Unit) {
     Column {
         Text(title, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(start = 4.dp, bottom = 10.dp))
         Card(Modifier.fillMaxWidth()) { Column(verticalArrangement = Arrangement.spacedBy(14.dp)) { content() } }
+    }
+}
+
+/** Off by default. Turning it on asks to read the calendar; Prep Bench's study blocks then grow the Study plant. */
+@Composable
+private fun PrepBenchToggle(prefs: android.content.SharedPreferences) {
+    val ctx = LocalContext.current
+    val key = com.silverajat.lifttracker.garden.PrepBenchImport.PREF
+    val canRead = { com.silverajat.lifttracker.garden.PrepBenchCalendar.canRead(ctx) }
+    var on by remember { mutableStateOf(prefs.getBoolean(key, false) && canRead()) }
+    val ask = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        on = granted; prefs.edit().putBoolean(key, granted).apply()
+        if (!granted) android.widget.Toast.makeText(ctx, "Needs calendar access: allow it for Life in Android Settings → Apps", android.widget.Toast.LENGTH_LONG).show()
+    }
+    Toggle("Add study time from Prep Bench", "Reads \"Prep Bench\" study blocks from your phone's calendar", on) { v ->
+        if (v && !canRead()) ask.launch(android.Manifest.permission.READ_CALENDAR)
+        else { on = v; prefs.edit().putBoolean(key, v).apply() }
     }
 }
 
