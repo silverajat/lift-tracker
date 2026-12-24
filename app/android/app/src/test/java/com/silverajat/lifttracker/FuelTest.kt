@@ -357,7 +357,7 @@ class FuelTest {
     @Test fun aLongAwakeStretchTheHeartRateSaysWasSleepCountsAsSleep() {
         val t0 = java.time.Instant.parse("2026-12-23T16:08:00Z")   // 11:08 PM Jakarta
         fun at(min: Long) = t0.plusSeconds(min * 60)
-        val H = com.silverajat.lifttracker.health.HrSample
+        fun H(t: java.time.Instant, bpm: Int) = com.silverajat.lifttracker.health.HrSample(t, bpm)
         val stages = listOf(
             com.silverajat.lifttracker.health.SleepStage(at(0), at(16), 1),
             com.silverajat.lifttracker.health.SleepStage(at(16), at(262), 0),     // 4 h 6 min "awake"
