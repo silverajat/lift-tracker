@@ -168,7 +168,7 @@ class HealthRepo(private val context: Context) {
         }.getOrDefault(emptyMap()) else emptyMap()
 
         // sleep counts for the day you wake up; start a day early to catch last night
-        val sleep = if (has(SleepSessionRecord::class)) runCatching {
+        val sleepRead = if (has(SleepSessionRecord::class)) runCatching {
             readAll(SleepSessionRecord::class, start.minus(Duration.ofDays(1)), end)
                 .groupBy { dayOf(it.endTime) }
                 .mapValues { (_, v) -> summarise(v.maxBy { Duration.between(it.startTime, it.endTime) }) }
@@ -201,7 +201,7 @@ class HealthRepo(private val context: Context) {
         }.getOrDefault(emptyMap()) else emptyMap()
 
         // a long "awake" stretch the heart rate says was sleep counts as sleep (SleepRepair, 24 Dec)
-        val sleep = sleep.mapValues { (d, s) -> SleepRepair.repair(s, hr[d].orEmpty() + hr[d.minusDays(1)].orEmpty()) }
+        val sleep = sleepRead.mapValues { (d, s) -> SleepRepair.repair(s, hr[d].orEmpty() + hr[d.minusDays(1)].orEmpty()) }
         return generateSequence(first) { it.plusDays(1) }.takeWhile { !it.isAfter(today) }.map { d ->
             HealthDay(
                 date = d, steps = steps[d], kcalTotal = kcalTotal[d], kcalActive = kcalActive[d],
