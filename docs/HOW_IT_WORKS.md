@@ -34,6 +34,7 @@ Why it's built this way:
   - Going outside the normal range in **either** direction is a reason for caution. High HRV can mean parasympathetic overreaching (Le Meur 2013).
   - The usual decision rule: one low day changes little; 2–3 low days in a row means swap hard sessions for easy ones.
 
+- **Misreads put right (24 Dec):** a long "awake" stretch (45 min+) in the middle of the night, with sleep before and after it, counts as light sleep when the heart rate says so: none for most of it (the sensor lost you) or no more than 5 bpm above your heart rate asleep the rest of that night (lying awake runs higher). It can't tell the stage, so it calls it light, as most of a night is. Waking at the start or end of the night is never touched. The Sleep page says how much was counted.
 - **Misread nights (24 Dec):** on the Sleep page, "This night's misread" leaves last night out as if the watch wasn't worn: its sleep, HRV, lowest heart rate asleep, breathing rate, SpO2 and skin temperature don't count toward recovery or the sleep averages. The day's steps and calories stay. Undo puts it back.
 
 ## Body (what last night's signals say together)

@@ -69,7 +69,7 @@ class HealthCache(root: File) {
         d.vo2max?.let { put("vo2", it) }
         d.sleep?.let { s ->
             put("sleep", JSONObject().put("s", s.start.ms()).put("e", s.end.ms()).put("tot", s.totalMin).put("deep", s.deepMin)
-                .put("rem", s.remMin).put("light", s.lightMin).put("awake", s.awakeMin)
+                .put("rem", s.remMin).put("light", s.lightMin).put("awake", s.awakeMin).put("rep", s.repairedMin)
                 .put("st", JSONArray().apply { s.stages.forEach { put(it.start.ms()); put(it.end.ms()); put(it.type) } }))
         }
         put("w", JSONArray(d.workouts.map { w ->
@@ -88,7 +88,8 @@ class HealthCache(root: File) {
         val sleep = o.optJSONObject("sleep")?.let { s ->
             val st = s.optJSONArray("st") ?: JSONArray()
             SleepSummary(ins(s.getLong("s")), ins(s.getLong("e")), s.getInt("tot"), s.getInt("deep"), s.getInt("rem"), s.getInt("light"), s.getInt("awake"),
-                (0 until st.length() / 3).map { i -> SleepStage(ins(st.getLong(i * 3)), ins(st.getLong(i * 3 + 1)), st.getInt(i * 3 + 2)) })
+                (0 until st.length() / 3).map { i -> SleepStage(ins(st.getLong(i * 3)), ins(st.getLong(i * 3 + 1)), st.getInt(i * 3 + 2)) },
+                s.optInt("rep", 0))
         }
         val wa = o.optJSONArray("w") ?: JSONArray()
         val workouts = (0 until wa.length()).map { i ->

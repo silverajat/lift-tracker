@@ -15,6 +15,8 @@ data class SleepSummary(
     val start: Instant, val end: Instant,
     val totalMin: Int, val deepMin: Int, val remMin: Int, val lightMin: Int, val awakeMin: Int,
     val stages: List<SleepStage> = emptyList(),
+    /** Minutes the watch called awake that SleepRepair counted as sleep. */
+    val repairedMin: Int = 0,
 )
 
 /** A workout the Fitbit recorded, with what its heart rate said. */

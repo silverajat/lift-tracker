@@ -353,4 +353,33 @@ class FuelTest {
         assertEquals(9000L, out[1].steps)                       // the day itself stays
         assertTrue(out[0].sleep != null && out[0].nightHr == 50)  // other nights untouched
     }
+
+    @Test fun aLongAwakeStretchTheHeartRateSaysWasSleepCountsAsSleep() {
+        val t0 = java.time.Instant.parse("2026-12-23T16:08:00Z")   // 11:08 PM Jakarta
+        fun at(min: Long) = t0.plusSeconds(min * 60)
+        val H = com.silverajat.lifttracker.health.HrSample
+        val stages = listOf(
+            com.silverajat.lifttracker.health.SleepStage(at(0), at(16), 1),
+            com.silverajat.lifttracker.health.SleepStage(at(16), at(262), 0),     // 4 h 6 min "awake"
+            com.silverajat.lifttracker.health.SleepStage(at(262), at(400), 1),
+            com.silverajat.lifttracker.health.SleepStage(at(400), at(430), 3),
+            com.silverajat.lifttracker.health.SleepStage(at(430), at(524), 1),
+            com.silverajat.lifttracker.health.SleepStage(at(524), at(526), 0),
+        )
+        val s = com.silverajat.lifttracker.health.SleepSummary(at(0), at(526), 278, 0, 30, 248, 248, stages)
+        val asleepHr = (0L until 16L).map { H(at(it), 55) } + (262L until 524L).map { H(at(it), 54 + (it % 3).toInt()) }
+        val R = com.silverajat.lifttracker.health.SleepRepair
+        // no heart rate in the stretch: the sensor lost him
+        val lost = R.repair(s, asleepHr)
+        assertEquals(246, lost.repairedMin); assertEquals(278 + 246, lost.totalMin); assertEquals(2, lost.awakeMin)
+        // heart rate there at sleeping level
+        assertEquals(246, R.repair(s, asleepHr + (16L until 262L).map { H(at(it), 56) }).repairedMin)
+        // heart rate clearly up: really awake, left alone
+        assertEquals(0, R.repair(s, asleepHr + (16L until 262L).map { H(at(it), 72) }).repairedMin)
+        // waking at the end of the night is never touched, nor a short stretch
+        val endAwake = s.copy(stages = stages.dropLast(1) + com.silverajat.lifttracker.health.SleepStage(at(524), at(600), 0))
+        assertEquals(246, R.repair(endAwake, asleepHr).repairedMin)
+        val short = s.copy(stages = listOf(stages[0], com.silverajat.lifttracker.health.SleepStage(at(16), at(46), 0), stages[2]))
+        assertEquals(0, R.repair(short, asleepHr).repairedMin)
+    }
 }

@@ -437,6 +437,9 @@ fun SleepDetail(a: Analysis.Result?, days: List<HealthDay>, misreadToday: Boolea
             return@DetailPage
         }
         if (s == null) { item { Text("No sleep synced for last night yet. Wear the Fitbit to bed and open Google Health in the morning.", color = C.Muted) }; return@DetailPage }
+        if (s.repairedMin > 0) item {
+            Text("${hmin(s.repairedMin)} the watch called awake counted as sleep: your heart rate was at sleeping level or not read.", color = C.Muted)
+        }
         item {
             androidx.compose.material3.OutlinedButton(onClick = { onMisread(true) }) { Text("This night's misread") }
         }

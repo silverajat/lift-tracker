@@ -69,6 +69,8 @@ object Analysis {
         val stages: List<SleepStage> = emptyList(),
         val score: Int = performance,
         val scoreParts: List<ScorePart> = emptyList(),
+        /** Minutes the watch called awake that were counted as sleep (SleepRepair). */
+        val repairedMin: Int = 0,
     )
 
     /** One piece of the sleep score: its own 0-100, and its share of the total. */
@@ -315,6 +317,7 @@ object Analysis {
             bed = s.start, wake = s.end,
             needStrainMin = nd.strainMin, needDebtMin = nd.payBackMin,
             deepMin = s.deepMin, remMin = s.remMin, lightMin = s.lightMin, awakeMin = s.awakeMin, stages = s.stages,
+            repairedMin = s.repairedMin,
         )
     }
 
