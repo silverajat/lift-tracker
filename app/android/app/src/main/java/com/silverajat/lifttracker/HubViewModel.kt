@@ -160,12 +160,24 @@ class HubViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Health Connect's days with the Google Health extras: blood oxygen, VO2 max, and our HRV once it's proven steadier. */
     private fun ghOverlay(days: List<HealthDay>): List<HealthDay> {
-        if (gh.nights.isEmpty()) return days
+        val marked = com.silverajat.lifttracker.health.MisreadNights.load(prefs)
+        if (gh.nights.isEmpty()) return com.silverajat.lifttracker.health.MisreadNights.apply(days, marked)
         val ours = steadiness().useOurs
-        return days.map { d ->
+        return com.silverajat.lifttracker.health.MisreadNights.apply(days.map { d ->
             val n = gh.nights[d.date] ?: return@map d
             d.copy(spo2 = n.spo2 ?: d.spo2, vo2max = n.vo2max ?: d.vo2max, hrvMs = if (ours) n.hrvOurs ?: d.hrvMs else d.hrvMs)
-        }
+        }, marked)
+    }
+
+    /** Nights marked as misread by the watch (see MisreadNights). */
+    private val _misread = MutableStateFlow(com.silverajat.lifttracker.health.MisreadNights.load(prefs))
+    val misread: StateFlow<Set<LocalDate>> = _misread
+
+    fun markMisread(date: LocalDate, misread: Boolean) {
+        com.silverajat.lifttracker.health.MisreadNights.set(prefs, date, misread)
+        _misread.value = com.silverajat.lifttracker.health.MisreadNights.load(prefs)
+        _days.value = ghOverlay(rawDays)
+        refreshAnalysis()
     }
 
     private suspend fun ghToken(): Pair<String?, android.app.PendingIntent?> = kotlinx.coroutines.suspendCancellableCoroutine { k ->

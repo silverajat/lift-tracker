@@ -343,4 +343,14 @@ class FuelTest {
         // a 400 kcal run at 9 AM, no usual activity due till 1: in full
         assertEquals(p[24] + 400, burned(p[10] + 400, 10 * 60), 1.0)
     }
+
+    @Test fun aMisreadNightIsLeftOutLikeTheWatchWasntWorn() {
+        val d = LocalDate.of(2026, 12, 24)
+        val sleep = com.silverajat.lifttracker.health.SleepSummary(java.time.Instant.EPOCH, java.time.Instant.EPOCH.plusSeconds(8 * 3600L), 252, 17, 46, 189, 272)
+        fun day(x: LocalDate) = com.silverajat.lifttracker.health.HealthDay(x, 9000, 2400.0, 700.0, 55, 60.0, 97.0, 15.0, sleep, emptyList(), null, nightHr = 50)
+        val out = com.silverajat.lifttracker.health.MisreadNights.apply(listOf(day(d.minusDays(1)), day(d)), setOf(d))
+        assertTrue(out[1].sleep == null && out[1].hrvMs == null && out[1].nightHr == null)
+        assertEquals(9000L, out[1].steps)                       // the day itself stays
+        assertTrue(out[0].sleep != null && out[0].nightHr == 50)  // other nights untouched
+    }
 }

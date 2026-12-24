@@ -152,7 +152,11 @@ fun TodayScreen(hub: HubViewModel, gym: AppViewModel, onConnectHealth: () -> Uni
         when (d) {
             Detail.RECOVERY -> RecoveryDetail(a, days, onBack = { detail = null })
             Detail.STRAIN -> StrainDetail(a, days, items, goal, onBack = { detail = null }, onLog = { logging = true }, onOpen = { info = it })
-            Detail.SLEEP -> SleepDetail(a, days, onBack = { detail = null })
+            Detail.SLEEP -> {
+                val marked by hub.misread.collectAsStateWithLifecycle()
+                SleepDetail(a, days, misreadToday = java.time.LocalDate.now() in marked,
+                    onMisread = { hub.markMisread(java.time.LocalDate.now(), it) }, onBack = { detail = null })
+            }
             Detail.BODY -> BodyDetail(a, onBack = { detail = null })
             Detail.WEEK -> WeekDetail({ hub.weekly(it) }, onBack = { detail = null })
         }

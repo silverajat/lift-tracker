@@ -423,11 +423,23 @@ fun ActivityRow(it: ActivityItem, onOpen: (ActivityItem) -> Unit, showDate: Bool
 // Sleep
 
 @Composable
-fun SleepDetail(a: Analysis.Result?, days: List<HealthDay>, onBack: () -> Unit) {
+fun SleepDetail(a: Analysis.Result?, days: List<HealthDay>, misreadToday: Boolean = false, onMisread: (Boolean) -> Unit = {}, onBack: () -> Unit) {
     val zone = ZoneId.systemDefault()
     val s = a?.today?.sleep
     DetailPage("Sleep", s?.let { "${it.bed.atZone(zone).format(hhmm)} to ${it.wake.atZone(zone).format(hhmm)}" }, onBack) {
+        if (misreadToday) {
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Last night is marked as misread: left out of recovery and sleep averages.", color = C.Muted)
+                    androidx.compose.material3.TextButton(onClick = { onMisread(false) }) { Text("Undo") }
+                }
+            }
+            return@DetailPage
+        }
         if (s == null) { item { Text("No sleep synced for last night yet. Wear the Fitbit to bed and open Google Health in the morning.", color = C.Muted) }; return@DetailPage }
+        item {
+            androidx.compose.material3.OutlinedButton(onClick = { onMisread(true) }) { Text("This night's misread") }
+        }
         item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 val zc = when (Analysis.sleepZone(s.score)) { Analysis.Zone.GREEN -> Recover; Analysis.Zone.YELLOW -> Yellow; Analysis.Zone.RED -> C.Stop }
