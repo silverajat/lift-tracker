@@ -2,6 +2,8 @@
 
 The app shows results, not methods. This file holds the explanations that used to be on screen.
 
+- **Photo estimates at home (25 Dec):** on home days the photo estimate is told it's home-cooked Indian and Indonesian food with home portions: a homemade roti without ghee is about 30 g atta, 40-45 g cooked, ~100 kcal (it had judged one as a 95 g restaurant roti). Singapore days keep the hawker-stall instructions. Your fixes to its grams still teach it either way.
+
 ## Recovery (1–99%)
 
 Each morning, compared with your last 30 days (needs 5+ days of data).

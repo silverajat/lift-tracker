@@ -483,7 +483,7 @@ class HubViewModel(app: Application) : AndroidViewModel(app) {
         val key = _apiKey.value
         if (key.isBlank()) { onDone(null, "Add your OpenAI key in the chat settings first."); return }
         viewModelScope.launch {
-            val instr = com.silverajat.lifttracker.meals.PhotoMeal.instructions(photoFixes.all())
+            val instr = com.silverajat.lifttracker.meals.PhotoMeal.instructions(photoFixes.all(), home = com.silverajat.lifttracker.meals.MealPlan.homeOn(LocalDate.now()))
             val examples = withContext(Dispatchers.IO) { photoRefs + photoLog.newest(4).map { it.jpeg to it.text } }
             val said = description.trim().takeIf { it.isNotEmpty() }?.let {
                 " His description and context: \"$it\". Use it: where it's from sets the usual recipe and portion (an airline meal, " +

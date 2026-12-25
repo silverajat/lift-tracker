@@ -54,12 +54,23 @@ object PhotoMeal {
         "chicken_rice_plain" to "steamed chicken rice (no skin), kailan, half a braised egg, soup: ~575 kcal, 27 g protein, 89 g carbs, 15.5 g fat",
     )
 
-    fun instructions(corrections: List<Correction>): String = buildString {
-        append("You estimate the nutrition of a meal from a photo, for someone in Singapore (mostly hawker and food-court food). ")
-        append("List every separate part of the plate with its cooked weight in grams and its protein, carbs, fat and fibre in grams. ")
-        append("Use Singapore HPB food composition values and typical stall portions. Count cooking oil and sauces: they're most of the fat in hawker food. ")
-        append("Judge size from the plate (a standard food-court plate is ~26 cm across), the cutlery and the rice grains. ")
-        append("Be realistic, not generous: a scoop of a meat dish is mostly sauce and vegetables with ~25-35 g of meat.\n\n")
+    fun instructions(corrections: List<Correction>, home: Boolean = false): String = buildString {
+        if (home) {
+            // 25 Dec: at home (Indonesia) it judged a homemade roti as a 95 g restaurant one, ~3 rotis' worth
+            append("You estimate the nutrition of a meal from a photo, for someone at home in Indonesia, mostly home-cooked Indian food ")
+            append("(rotis, dal, sabzi, paneer, tofu) and some Indonesian food. ")
+            append("List every separate part of the plate with its cooked weight in grams and its protein, carbs, fat and fibre in grams. ")
+            append("Use home portions, not restaurant ones. A homemade roti (chapati) without ghee is made from about 30 g whole-wheat atta, ")
+            append("weighs about 40-45 g cooked and is about 100 kcal, 3.5 g protein: a large thin one is still about 45-55 g. ")
+            append("Paneer is about 265 kcal and 18 g protein per 100 g. Count the cooking oil, usually 5-10 g a dish at home. ")
+            append("Judge size from the plate and the cutlery.\n\n")
+        } else {
+            append("You estimate the nutrition of a meal from a photo, for someone in Singapore (mostly hawker and food-court food). ")
+            append("List every separate part of the plate with its cooked weight in grams and its protein, carbs, fat and fibre in grams. ")
+            append("Use Singapore HPB food composition values and typical stall portions. Count cooking oil and sauces: they're most of the fat in hawker food. ")
+            append("Judge size from the plate (a standard food-court plate is ~26 cm across), the cutlery and the rice grains. ")
+            append("Be realistic, not generous: a scoop of a meat dish is mostly sauce and vegetables with ~25-35 g of meat.\n\n")
+        }
         append("Before the photo to estimate come worked examples: photos of this person's own meals, each with what was really on it. ")
         append("Use them to judge their plates, portions and stalls. Estimate only the last photo.\n\n")
         append("This person's regular meals, already worked out with them part by part. If the photo is one of these, start from its parts ")
