@@ -382,4 +382,44 @@ class FuelTest {
         val short = s.copy(stages = listOf(stages[0], com.silverajat.lifttracker.health.SleepStage(at(16), at(46), 0), stages[2]))
         assertEquals(0, R.repair(short, asleepHr).repairedMin)
     }
+
+    @Test fun caloriesYouEnterCountOnTopOfWhatTheWatchLogged() {
+        val zone = java.time.ZoneId.of("Asia/Makassar")
+        val d = LocalDate.of(2026, 12, 26)
+        val start = d.atTime(10, 30).atZone(zone).toInstant().toEpochMilli()
+        fun act(rec: Double?) = com.silverajat.lifttracker.activity.Activity("a1", com.silverajat.lifttracker.activity.Sport.OTHER, start, 105 * 60,
+            note = "Surf", kcal = 500, recordedKcal = rec)
+        // resting from the night hours: 60 an hour = 1 a minute
+        fun day(x: LocalDate) = com.silverajat.lifttracker.health.HealthDay(x, 9000, 2400.0, 700.0, 55, 60.0, 97.0, 15.0, null, emptyList(), null,
+            kcalHours = (0 until 24).map { h -> if (h < 7) 60.0 else 2400.0 / 24 })
+        val days = (5 downTo 0).map { day(d.minusDays(it.toLong())) }
+        val MB = com.silverajat.lifttracker.health.ManualBurn
+        assertEquals(1.0, MB.restPerMin(days), 0.01)
+        // watch off: it logged resting (105), the rest is added, spread over 10:30-12:15
+        val off = MB.apply(days, listOf(act(105.0)), zone).last()
+        assertEquals(2400.0 + 395, off.kcalTotal!!, 0.1)
+        assertEquals(395.0, off.kcalManual, 0.1)
+        assertEquals(395.0, off.kcalHours!!.sum() - days.last().kcalHours!!.sum(), 0.1)
+        assertEquals(395.0 * 30 / 105, off.kcalHours!![10] - 100.0, 0.1)
+        assertEquals(395.0 * 15 / 105, off.kcalHours!![12] - 100.0, 0.1)
+        // not synced yet: never less than resting is taken as logged
+        assertEquals(395.0, MB.apply(days, listOf(act(0.0)), zone).last().kcalManual, 0.1)
+        assertEquals(395.0, MB.apply(days, listOf(act(null)), zone).last().kcalManual, 0.1)
+        // watch on: it already counted most of it
+        assertEquals(20.0, MB.apply(days, listOf(act(480.0)), zone).last().kcalManual, 0.1)
+        assertEquals(0.0, MB.apply(days, listOf(act(650.0)), zone).last().kcalManual, 0.1)
+        // other days untouched, and nothing without calories entered
+        assertEquals(2400.0, MB.apply(days, listOf(act(105.0)), zone)[4].kcalTotal!!, 0.1)
+        assertEquals(2400.0, MB.apply(days, listOf(act(105.0).copy(kcal = null)), zone).last().kcalTotal!!, 0.1)
+    }
+
+    @Test fun loggedCaloriesCountInFullTodayNotEatenByTheLeeway() {
+        val hours = (0 until 24).map { h -> if (h < 7) 60.0 else if (h == 13) 250.0 else 100.0 }
+        val p = hours.runningFold(0.0) { a, b -> a + b }
+        val r = result(emptyMap()).copy(typicalFitbit = p[24], burnByHour = p)
+        // 395 logged at 10:30-12:15, the usual walk due 1-2 PM: all 395 extra, at 1 PM and after
+        assertEquals(p[24] + 395, r.copy(todayFitbitSoFar = p[13] + 395, todayManual = 395.0, todayReadMin = 13 * 60).burnedToday(13 * 60).toDouble(), 1.0)
+        // the same 395 from the watch alone at 1 PM: the walk's 150 counts as early, not extra
+        assertEquals(p[24] + 245, r.copy(todayFitbitSoFar = p[13] + 395, todayReadMin = 13 * 60).burnedToday(13 * 60).toDouble(), 1.0)
+    }
 }

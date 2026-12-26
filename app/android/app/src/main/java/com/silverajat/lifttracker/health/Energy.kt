@@ -170,8 +170,9 @@ object Energy {
     private fun plannedBurn(e: Result, fitbit: Map<LocalDate, Double>, d: LocalDate, today: LocalDate, nowMin: Int): Double {
         val recent = (1L..14L).mapNotNull { fitbit[d.minusDays(it)] }.sorted()
         val typical = e.k * (if (recent.size >= 5) median(recent) else e.typicalFitbit)
+        val man = e.todayManual * e.k
         val busy = if (d == today && e.todayFitbitSoFar != null)
-            (e.burnedToday(nowMin) - typical).takeIf { it >= 150 }?.coerceAtMost(1200.0) ?: 0.0 else 0.0
+            ((e.burnedToday(nowMin) - man - typical).takeIf { it >= 150 }?.coerceAtMost(1200.0) ?: 0.0) + man else 0.0
         return typical + busy
     }
 
@@ -257,6 +258,8 @@ object Energy {
         val trendKg: Double?,           // today's trend weight
         val trendKgPerWeek: Double?,    // trend slope over the last 14 days
         val todayFitbitSoFar: Double?,
+        /** Of [todayFitbitSoFar]: calories from activities you logged yourself (ManualBurn); always counted in full. */
+        val todayManual: Double = 0.0,
         val typicalFitbit: Double,      // the Fitbit's median day
         val days: List<DayNet>,         // oldest first, up to [DAYS]
         val note: String,
@@ -298,7 +301,8 @@ object Energy {
                     val t = x.coerceIn(0, 1440); val h = t / 60
                     return if (h >= 24) c[24] else c[h] + (c[h + 1] - c[h]) * (t % 60) / 60.0
                 }
-                val extra = soFar - at(p, m)
+                // what you logged yourself is extra by definition: kept out of the leeway below and added in full
+                val extra = soFar - todayManual - at(p, m)
                 // 2 hours' leeway for when in the day it happens (18 Dec): the usual day's activity (what it burns above a
                 // quiet waking hour) due in the next 2 hours, done early, isn't extra (a walk at 11 for the usual one at
                 // 1 added 2 rotis at noon); nor is that of the last 2 hours, not done yet, a quieter day. Real extra
@@ -308,7 +312,7 @@ object Energy {
                 val act = inc.map { maxOf(0.0, it - quiet) }.runningFold(0.0) { a, b -> a + b }
                 val shifted = if (extra > 0) maxOf(0.0, extra - (at(act, m + 120) - at(act, m)))
                     else minOf(0.0, extra + (at(act, m) - at(act, m - 120)))
-                return ((typicalFitbit + shifted) * k).roundToInt()
+                return ((typicalFitbit + shifted + todayManual) * k).roundToInt()
             }
             val avg = typicalFitbit / 1440
             val sl = sleepMin.coerceIn(300, 660)
@@ -463,7 +467,8 @@ object Energy {
             avgNet = avgNet,
             scaleNet = slope?.let { (it * KCAL_PER_KG / 7).roundToInt() },
             trendKg = trendNow, trendKgPerWeek = slope,
-            todayFitbitSoFar = health[today]?.kcalTotal, todayReadMin = health[today]?.readMin,
+            todayFitbitSoFar = health[today]?.kcalTotal, todayManual = health[today]?.takeIf { it.kcalTotal != null }?.kcalManual ?: 0.0,
+            todayReadMin = health[today]?.readMin,
             wakeMin = health[today]?.sleep?.end?.atZone(zone)?.toLocalTime()?.let { it.hour * 60 + it.minute },
             typicalFitbit = typicalFitbit,
             days = days, note = note,

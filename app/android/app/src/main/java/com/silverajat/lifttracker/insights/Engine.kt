@@ -231,7 +231,7 @@ object InsightEngine {
             // same rule as the app: saved copy under 30 minutes old is used as is
             if (saved != null && saved.days.size >= 20 && System.currentTimeMillis() - saved.savedMs < com.silverajat.lifttracker.SYNC_EVERY_MS &&
                 !com.silverajat.lifttracker.health.HealthCache.needsHours(saved.days, saved.fullMs)) {
-                daysCache = com.silverajat.lifttracker.health.MisreadNights.apply(saved.days, com.silverajat.lifttracker.health.MisreadNights.load(prefs))
+                daysCache = com.silverajat.lifttracker.health.ManualBurn.apply(com.silverajat.lifttracker.health.MisreadNights.apply(saved.days, com.silverajat.lifttracker.health.MisreadNights.load(prefs)), com.silverajat.lifttracker.activity.ActivityStore(ctx.filesDir).all(), zone)
                 return daysCache!!
             }
             val full = saved == null || saved.days.size < 20 || System.currentTimeMillis() - saved.fullMs > 24 * 3600_000L ||
@@ -239,7 +239,7 @@ object InsightEngine {
             val fresh = runCatching { health.days(if (full) com.silverajat.lifttracker.FIRST_DAYS else 3, hrMax) }.getOrDefault(emptyList())
             val d = if (fresh.isEmpty()) saved?.days.orEmpty() else if (saved == null) fresh else hcache.merge(saved.days, fresh)
             if (fresh.isNotEmpty()) hcache.save(d, full && fresh.any { it.kcalTotal != null })
-            daysCache = com.silverajat.lifttracker.health.MisreadNights.apply(d, com.silverajat.lifttracker.health.MisreadNights.load(prefs))
+            daysCache = com.silverajat.lifttracker.health.ManualBurn.apply(com.silverajat.lifttracker.health.MisreadNights.apply(d, com.silverajat.lifttracker.health.MisreadNights.load(prefs)), com.silverajat.lifttracker.activity.ActivityStore(ctx.filesDir).all(), zone)
             return daysCache!!
         }
         val goalKg = 0.0 // maintenance (recomp)

@@ -161,12 +161,15 @@ class HubViewModel(app: Application) : AndroidViewModel(app) {
     /** Health Connect's days with the Google Health extras: blood oxygen, VO2 max, and our HRV once it's proven steadier. */
     private fun ghOverlay(days: List<HealthDay>): List<HealthDay> {
         val marked = com.silverajat.lifttracker.health.MisreadNights.load(prefs)
-        if (gh.nights.isEmpty()) return com.silverajat.lifttracker.health.MisreadNights.apply(days, marked)
+        // calories you entered for logged activities (read straight from the file: this runs before activityStore exists)
+        fun manual(d: List<HealthDay>) = com.silverajat.lifttracker.health.ManualBurn.apply(d,
+            com.silverajat.lifttracker.activity.ActivityStore(getApplication<Application>().filesDir).all(), zone)
+        if (gh.nights.isEmpty()) return manual(com.silverajat.lifttracker.health.MisreadNights.apply(days, marked))
         val ours = steadiness().useOurs
-        return com.silverajat.lifttracker.health.MisreadNights.apply(days.map { d ->
+        return manual(com.silverajat.lifttracker.health.MisreadNights.apply(days.map { d ->
             val n = gh.nights[d.date] ?: return@map d
             d.copy(spo2 = n.spo2 ?: d.spo2, vo2max = n.vo2max ?: d.vo2max, hrvMs = if (ours) n.hrvOurs ?: d.hrvMs else d.hrvMs)
-        }, marked)
+        }, marked))
     }
 
     /** Nights marked as misread by the watch (see MisreadNights). */
@@ -603,7 +606,25 @@ class HubViewModel(app: Application) : AndroidViewModel(app) {
     fun refreshActivities() {
         _activities.value = activityStore.all()
         viewModelScope.launch {
-            val list = _activities.value
+            var list = _activities.value
+            // what the watch logged over activities you entered calories for (last 3 days: it can sync late), so only
+            // the part on top of that is added (ManualBurn)
+            if (_healthState.value == HealthState.OK) {
+                var changed = false
+                for (a in list.filter { it.kcal != null && System.currentTimeMillis() - it.endMs < 3 * 86_400_000L && it.endMs < System.currentTimeMillis() }) {
+                    val rec = withContext(Dispatchers.IO) {
+                        runCatching { health.activityStats(Instant.ofEpochMilli(a.startMs), Instant.ofEpochMilli(a.endMs)).kcal }.getOrNull()
+                    } ?: continue
+                    if (a.recordedKcal == null || kotlin.math.abs(a.recordedKcal - rec) >= 5) {
+                        withContext(Dispatchers.IO) { activityStore.add(a.copy(recordedKcal = rec)) }
+                        changed = true
+                    }
+                }
+                if (changed) {
+                    list = activityStore.all(); _activities.value = list
+                    burnChanged()
+                }
+            }
             // heart rate for things you logged or tracked (once each), from the Fitbit
             if (_healthState.value == HealthState.OK) for (a in list.filter { it.id !in manualHr }.takeLast(30)) {
                 val rest = _days.value.lastOrNull { it.restingHr != null }?.restingHr
@@ -637,9 +658,16 @@ class HubViewModel(app: Application) : AndroidViewModel(app) {
             trimp = com.silverajat.lifttracker.health.Scores.load(s, rest, _hrMax.value)?.trimp)
     }
 
-    fun addActivity(sport: com.silverajat.lifttracker.activity.Sport, startMs: Long, minutes: Int, km: Double?, note: String) {
-        activityStore.add(com.silverajat.lifttracker.activity.Activity("a$startMs", sport, startMs, minutes * 60, km, note))
+    fun addActivity(sport: com.silverajat.lifttracker.activity.Sport, startMs: Long, minutes: Int, km: Double?, note: String, kcal: Int? = null) {
+        activityStore.add(com.silverajat.lifttracker.activity.Activity("a$startMs", sport, startMs, minutes * 60, km, note, kcal = kcal))
         refreshActivities()
+        if (kcal != null) burnChanged()
+    }
+
+    /** Logged calories changed: the day's burn and the food aim follow. */
+    private fun burnChanged() {
+        _days.value = ghOverlay(rawDays)
+        refreshAnalysis()
     }
 
     /** Fix what an activity was (the Fitbit called a walk "soccer"); null hides a Fitbit one that wasn't an activity. */
@@ -666,7 +694,11 @@ class HubViewModel(app: Application) : AndroidViewModel(app) {
         refreshActivities()
     }
 
-    fun deleteActivity(id: String) { activityStore.delete(id); manualHr.remove(id); refreshActivities() }
+    fun deleteActivity(id: String) {
+        val had = activityStore.all().any { it.id == id && it.kcal != null }
+        activityStore.delete(id); manualHr.remove(id); refreshActivities()
+        if (had) burnChanged()
+    }
 
     /** The heart-rate curve and breakdown for one activity's page (null until the Fitbit has synced it). */
     suspend fun analyzeActivity(item: com.silverajat.lifttracker.activity.ActivityItem): com.silverajat.lifttracker.activity.SportAnalysis.Result? {

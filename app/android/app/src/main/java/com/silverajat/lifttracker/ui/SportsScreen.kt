@@ -96,7 +96,7 @@ fun SportsScreen(hub: HubViewModel, onStartGps: (Sport) -> Unit, onOpenGym: (Lon
     }
     if (live.active) { LiveSession(live, onFinish = { note -> RunTracker.stop(ctx, note) }); return }
 
-    logSport?.let { sp -> LogActivityDialog(sp, onDismiss = { logSport = null }) { s, start, min, km, note -> hub.addActivity(s, start, min, km, note); logSport = null } }
+    logSport?.let { sp -> LogActivityDialog(sp, onDismiss = { logSport = null }) { s, start, min, km, note, kcal -> hub.addActivity(s, start, min, km, note, kcal); logSport = null } }
     info?.let { it ->
         BackHandler { info = null }
         ActivityScreen(hub, it, onBack = { info = null })
@@ -525,7 +525,7 @@ private fun climb(route: List<RoutePoint>): Int? {
 // ---- logging after the fact ---------------------------------------------------------------------
 
 @Composable
-fun LogActivityDialog(start: Sport, onDismiss: () -> Unit, onSave: (Sport, Long, Int, Double?, String) -> Unit) {
+fun LogActivityDialog(start: Sport, onDismiss: () -> Unit, onSave: (Sport, Long, Int, Double?, String, Int?) -> Unit) {
     var sport by remember { mutableStateOf(start) }
     var day by remember { mutableStateOf(0) }            // days ago
     var hour by remember { mutableStateOf(java.time.LocalTime.now().minusHours(1).hour) }
@@ -533,6 +533,7 @@ fun LogActivityDialog(start: Sport, onDismiss: () -> Unit, onSave: (Sport, Long,
     var mins by remember { mutableStateOf(if (start == Sport.RUN) "55" else "60") }
     var km by remember { mutableStateOf(if (start == Sport.RUN) "10" else "") }
     var note by remember { mutableStateOf("") }
+    var kcal by remember { mutableStateOf("") }
     var picking by remember { mutableStateOf(false) }
     if (picking) TimeDialog(hour, minute, onDismiss = { picking = false }, title = "When did you start?") { h, m -> hour = h; minute = m; picking = false }
     val colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = C.Accent, unfocusedBorderColor = C.Line, focusedTextColor = C.Text, unfocusedTextColor = C.Text)
@@ -562,13 +563,16 @@ fun LogActivityDialog(start: Sport, onDismiss: () -> Unit, onSave: (Sport, Long,
                     if (sport in setOf(Sport.RUN, Sport.WALK, Sport.CYCLE, Sport.SWIM)) OutlinedTextField(km, { km = it }, label = { Text("km") }, singleLine = true,
                         modifier = Modifier.weight(1f), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), colors = colors)
                 }
+                OutlinedTextField(kcal, { kcal = it.filter { c -> c.isDigit() }.take(4) }, label = { Text("Calories burned (optional)") }, singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), colors = colors)
                 OutlinedTextField(note, { note = it }, label = { Text("Note (optional)") }, singleLine = true, colors = colors)
             }
         },
         confirmButton = {
             TextButton(enabled = (mins.toIntOrNull() ?: 0) > 0, onClick = {
                 val t = LocalDate.now().minusDays(day.toLong()).atTime(hour, minute).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
-                onSave(sport, t, mins.toInt(), km.replace(',', '.').toDoubleOrNull()?.takeIf { sport in setOf(Sport.RUN, Sport.WALK, Sport.CYCLE, Sport.SWIM) }, note.trim())
+                onSave(sport, t, mins.toInt(), km.replace(',', '.').toDoubleOrNull()?.takeIf { sport in setOf(Sport.RUN, Sport.WALK, Sport.CYCLE, Sport.SWIM) }, note.trim(),
+                    kcal.toIntOrNull()?.takeIf { it in 1..3000 })
             }) { Text("Save", color = C.Accent, fontWeight = FontWeight.Bold) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel", color = C.Muted) } },

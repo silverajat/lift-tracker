@@ -50,6 +50,8 @@ data class Activity(
     val splitsS: List<Int> = emptyList(),   // seconds for each full km
     val elapsedS: Int = durationS,          // wall time, start to finish
     val hr: List<HrPoint> = emptyList(),    // live heart rate, if a monitor was shared during it
+    val kcal: Int? = null,                  // calories you say it burned (watch off, say): see health.ManualBurn
+    val recordedKcal: Double? = null,       // what the watch logged over the same time, read from Health Connect
 ) {
     val endMs get() = startMs + elapsedS * 1000L
     val paceSPerKm: Int? get() = distanceKm?.takeIf { it > 0.2 }?.let { (durationS / it).roundToInt() }
@@ -76,6 +78,8 @@ class ActivityStore(root: File) {
             x.distanceKm?.let { put("km", it) }
             put("note", x.note)
             put("splits", JSONArray(x.splitsS))
+            x.kcal?.let { put("kcal", it) }
+            x.recordedKcal?.let { put("rec", it) }
             if (x.hr.isNotEmpty()) put("hr", JSONArray().apply { x.hr.forEach { h -> put((h.t - x.startMs) / 1000); put(h.bpm) } })
             // route as a flat array to keep the file small: lat, lng, t(s from start), alt
             put("route", JSONArray().apply {
@@ -96,6 +100,7 @@ class ActivityStore(root: File) {
                 o.getInt("dur"), if (o.has("km")) o.getDouble("km") else null, o.optString("note"), pts,
                 (0 until sp.length()).map { sp.getInt(it) }, o.optInt("elapsed", o.getInt("dur")),
                 (0 until h.length() / 2).map { i -> HrPoint(start + h.getLong(i * 2) * 1000, h.getInt(i * 2 + 1)) },
+                if (o.has("kcal")) o.getInt("kcal") else null, if (o.has("rec")) o.getDouble("rec") else null,
             )
         }
     }
@@ -151,6 +156,8 @@ data class ActivityItem(
     val sessionId: Long? = null,
     /** No heart rate for most of it (yet): strain estimated from pace (RunEffort). */
     val strainEstimated: Boolean = false,
+    /** Calories you entered for something you logged. */
+    val kcal: Int? = null,
 )
 
 /**
@@ -218,7 +225,7 @@ object ActivityLog {
                 a.durationS / 60, a.distanceKm ?: fw?.distanceKm,
                 live?.map { it.bpm }?.average()?.roundToInt() ?: hr?.avgHr, live?.maxOf { it.bpm } ?: hr?.maxHr,
                 (liveLoad?.trimp ?: hr?.trimp ?: est)?.let { Analysis.strainOf(it) },
-                if (a.route.isNotEmpty()) "GPS run" else "Logged", manualId = a.id, strainEstimated = est != null)
+                if (a.route.isNotEmpty()) "GPS run" else "Logged", manualId = a.id, strainEstimated = est != null, kcal = a.kcal)
         }
         for (s in sessions.filter { it.sets.isNotEmpty() && it.endMs != null }) {
             val st = Instant.ofEpochMilli(s.startMs); val en = Instant.ofEpochMilli(s.endMs!!)

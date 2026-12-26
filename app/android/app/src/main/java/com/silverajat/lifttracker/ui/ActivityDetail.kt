@@ -97,7 +97,7 @@ fun ActivityDetail(
                             DStat(item.strain?.let { "%.1f".format(it) } ?: "–", if (item.strainEstimated) "strain (est.)" else "strain", StrainBlue)
                         }
                         val extra = listOfNotNull(
-                            a?.kcal?.let { "$it" to "calories" },
+                            (item.kcal ?: a?.kcal)?.let { "$it" to "calories" },
                             a?.steps?.takeIf { it > 0 }?.let { "%,d".format(it) to "steps" },
                             item.distanceKm?.let { "%.2f".format(it) to "km" },
                         )

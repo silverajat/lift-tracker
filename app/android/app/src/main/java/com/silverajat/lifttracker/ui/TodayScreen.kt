@@ -139,8 +139,8 @@ fun TodayScreen(hub: HubViewModel, gym: AppViewModel, onConnectHealth: () -> Uni
     }
     var logging by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     var info by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<com.silverajat.lifttracker.activity.ActivityItem?>(null) }
-    if (logging) LogActivityDialog(com.silverajat.lifttracker.activity.Sport.FOOTBALL, onDismiss = { logging = false }) { sp, st, m, km, note ->
-        hub.addActivity(sp, st, m, km, note); logging = false
+    if (logging) LogActivityDialog(com.silverajat.lifttracker.activity.Sport.FOOTBALL, onDismiss = { logging = false }) { sp, st, m, km, note, kcal ->
+        hub.addActivity(sp, st, m, km, note, kcal); logging = false
     }
     info?.let { it ->
         androidx.activity.compose.BackHandler { info = null }
