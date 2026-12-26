@@ -258,8 +258,6 @@ object Energy {
         val trendKg: Double?,           // today's trend weight
         val trendKgPerWeek: Double?,    // trend slope over the last 14 days
         val todayFitbitSoFar: Double?,
-        /** Of [todayFitbitSoFar]: calories from activities you logged yourself (ManualBurn); always counted in full. */
-        val todayManual: Double = 0.0,
         val typicalFitbit: Double,      // the Fitbit's median day
         val days: List<DayNet>,         // oldest first, up to [DAYS]
         val note: String,
@@ -283,6 +281,8 @@ object Energy {
          * the last 2 weeks), when there are 5+ days of it: today's extra burn is what's above this by now.
          */
         val burnByHour: List<Double>? = null,
+        /** Of [todayFitbitSoFar]: calories from activities you logged yourself (ManualBurn); always counted in full. */
+        val todayManual: Double = 0.0,
     ) {
         fun burned(fitbitKcal: Double) = (fitbitKcal * k).roundToInt()
         /**
