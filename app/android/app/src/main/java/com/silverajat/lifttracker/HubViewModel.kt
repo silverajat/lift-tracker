@@ -183,6 +183,16 @@ class HubViewModel(app: Application) : AndroidViewModel(app) {
         refreshAnalysis()
     }
 
+    /** Days marked "That's all I ate" (see FullDays). */
+    private val _fullDays = MutableStateFlow(com.silverajat.lifttracker.health.FullDays.load(prefs))
+    val fullDays: StateFlow<Set<LocalDate>> = _fullDays
+
+    fun markFullDay(date: LocalDate, full: Boolean) {
+        com.silverajat.lifttracker.health.FullDays.set(prefs, date, full)
+        _fullDays.value = com.silverajat.lifttracker.health.FullDays.load(prefs)
+        refreshAnalysis()
+    }
+
     private suspend fun ghToken(): Pair<String?, android.app.PendingIntent?> = kotlinx.coroutines.suspendCancellableCoroutine { k ->
         val req = com.google.android.gms.auth.api.identity.AuthorizationRequest.builder()
             .setRequestedScopes(com.silverajat.lifttracker.health.GoogleHealth.SCOPES.map { com.google.android.gms.common.api.Scope(it) })

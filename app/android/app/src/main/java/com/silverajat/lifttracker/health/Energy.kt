@@ -246,7 +246,9 @@ object Energy {
         return ((mid - t) * KCAL_PER_KG / days).coerceIn(-300.0, 300.0)
     }
 
-    data class DayNet(val date: LocalDate, val net: Int?, val burned: Int?, val logged: Boolean, val trendKg: Double?, val scaleKg: Double?, val fitbit: Double? = null)
+    data class DayNet(val date: LocalDate, val net: Int?, val burned: Int?, val logged: Boolean, val trendKg: Double?, val scaleKg: Double?, val fitbit: Double? = null,
+                      /** What's logged that day, also when it isn't counted as fully logged. */
+                      val eaten: Int? = null)
 
     data class Result(
         val k: Double,                  // real burn ÷ Fitbit burn
@@ -337,9 +339,10 @@ object Energy {
     /**
      * A day counts as fully logged with 65% of its plan and both lunch and dinner logged, or 90% of its plan (dinner out
      * logged under Extras). A forgotten dinner otherwise read as a 700 kcal deficit that the next days fed back (13 Dec
-     * review).
+     * review). A day you marked as all you ate ([FullDays]) counts as it is.
      */
     fun complete(entries: List<MealEntry>, eaten: Double, d: LocalDate): Boolean {
+        if (FullDays.has(d)) return true
         val plan = com.silverajat.lifttracker.meals.MealPlan.baseTotal(d)
         val mains = entries.map { it.slot }.containsAll(listOf(com.silverajat.lifttracker.meals.Slot.LUNCH, com.silverajat.lifttracker.meals.Slot.DINNER))
         return eaten >= 0.9 * plan || (mains && eaten >= 0.65 * plan)
@@ -410,7 +413,7 @@ object Energy {
                 val npkk = pkk - gk * pwk
                 pww = npww; pwk = npwk; pkk = npkk
             }
-            out += DayNet(d, if (logged) (e!! - kk * f).roundToInt() else null, (kk * f).roundToInt(), logged, w, rawScale[d], fitbitDays[d])
+            out += DayNet(d, if (logged) (e!! - kk * f).roundToInt() else null, (kk * f).roundToInt(), logged, w, rawScale[d], fitbitDays[d], e?.roundToInt())
             // predict to tomorrow: W' = W + (eaten − k f)/ρ
             // dW'/dk: only a logged day says anything about k (an unlogged day is assumed in balance)
             val a = if (logged) -f / KCAL_PER_KG else 0.0
