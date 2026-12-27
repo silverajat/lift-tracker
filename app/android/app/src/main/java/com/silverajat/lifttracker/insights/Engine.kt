@@ -204,6 +204,7 @@ object InsightEngine {
         val store = InsightStore(ctx.filesDir)
         val sent = store.sent()
         val prefs = ctx.getSharedPreferences("hub", Context.MODE_PRIVATE)
+        com.silverajat.lifttracker.health.FullDays.load(prefs)
         // a cold background start doesn't go through the hub: set Singapore / home from the same setting (12 Dec review)
         prefs.getBoolean("plan_home", false).let {
             com.silverajat.lifttracker.meals.MealPlan.home = it

@@ -422,4 +422,28 @@ class FuelTest {
         // the same 395 from the watch alone at 1 PM: the walk's 150 counts as early, not extra
         assertEquals(p[24] + 245, r.copy(todayFitbitSoFar = p[13] + 395, todayReadMin = 13 * 60).burnedToday(13 * 60).toDouble(), 1.0)
     }
+
+    @Test fun aDayMarkedAsAllYouAteCountsAndGivesFoodBack() {
+        val FD = com.silverajat.lifttracker.health.FullDays
+        val n = 40
+        val today = wStart.plusDays(n.toLong())
+        val y = today.minusDays(1)
+        val light = loggedDays(n) + (y to listOf(com.silverajat.lifttracker.meals.MealEntry("y", y, com.silverajat.lifttracker.meals.Slot.LUNCH, null, "food",
+            com.silverajat.lifttracker.meals.Macros(1500.0, 0.0, 0.0, 0.0), 0)))
+        try {
+            FD.use(emptySet())
+            val before = Energy.estimate(light, scale(n) { 57.0 }, fitbitDays(n), today)
+            assertTrue(!before.days.last().logged && before.days.last().net == null)
+            assertEquals(1500, before.days.last().eaten)
+            FD.use(setOf(y))
+            val after = Energy.estimate(light, scale(n) { 57.0 }, fitbitDays(n), today)
+            assertTrue(after.days.last().logged && after.days.last().net!! < -500)
+            // only that day changes: the ones before keep their status
+            assertEquals(before.days.dropLast(1).map { it.logged }, after.days.dropLast(1).map { it.logged })
+            // eaten well under: today's aim goes up, never down
+            val a0 = Energy.planGaps(before, today, 0, 720).getValue(today)
+            val a1 = Energy.planGaps(after, today, 0, 720).getValue(today)
+            assertTrue("$a0 -> $a1", a1 > a0)
+        } finally { FD.use(emptySet()) }
+    }
 }

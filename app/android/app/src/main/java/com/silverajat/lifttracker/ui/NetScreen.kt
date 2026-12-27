@@ -49,7 +49,8 @@ fun netColor(net: Int, goal: Int): Color = when {
 
 /** The Net view (top of the Food tab). */
 fun LazyListScope.netItems(a: Analysis.Result?, todayEntries: List<MealEntry>, goalKg: Double,
-                           weights: List<com.silverajat.lifttracker.meals.WeightEntry> = emptyList(), onWeight: () -> Unit = {}) {
+                           weights: List<com.silverajat.lifttracker.meals.WeightEntry> = emptyList(),
+                           fullDays: Set<LocalDate> = emptySet(), onFullDay: (LocalDate, Boolean) -> Unit = { _, _ -> }, onWeight: () -> Unit = {}) {
     val e = a?.energy
     if (e == null) {
         item { Text("Working it out…", color = C.Muted) }
@@ -111,6 +112,15 @@ fun LazyListScope.netItems(a: Analysis.Result?, todayEntries: List<MealEntry>, g
                     Row {
                         Text(days.firstOrNull()?.date?.format(shortDate) ?: "", style = MaterialTheme.typography.labelMedium, color = C.Muted, modifier = Modifier.weight(1f))
                         Text("Yesterday", style = MaterialTheme.typography.labelMedium, color = C.Muted)
+                    }
+                }
+                // a grey day with food in it: a meal's missing from its slot, or it really was all you ate
+                e.days.takeLast(7).filter { (it.eaten ?: 0) >= Energy.MIN_LOGGED && (!it.logged || it.date in fullDays) }.forEach { d ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("${d.date.format(shortDate)}: ${"%,d".format(d.eaten)} kcal" + if (d.logged) "" else ", not counted",
+                            style = MaterialTheme.typography.bodyMedium, color = C.Muted, modifier = Modifier.weight(1f))
+                        Text(if (d.logged) "Undo" else "That's all I ate", style = MaterialTheme.typography.titleSmall, color = C.Accent,
+                            modifier = Modifier.clickable { onFullDay(d.date, !d.logged) }.padding(8.dp))
                     }
                 }
                 e.avgNet?.let { n ->
