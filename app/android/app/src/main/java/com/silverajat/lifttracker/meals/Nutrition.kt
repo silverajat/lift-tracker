@@ -664,6 +664,7 @@ object MealPlan {
             val i = at(slot, id); if (i < 0) return
             val f = out[i].food
             val cur = amount(f, part)
+            if (cur >= max) return   // already past it (your own usual amount): coerceIn would throw
             val perG = Foods.withAmounts(f, f.amounts + (part to cur + 1)).macros.kcal - f.macros.kcal
             if (perG <= 0) return
             val to = (Math.round((cur + g / perG) / 5.0) * 5.0).coerceIn(cur, max)

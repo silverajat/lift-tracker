@@ -86,7 +86,7 @@ fun InsightsScreen(hub: HubViewModel) {
         if (list.isEmpty()) item {
             Text("Nothing yet. Your morning summary, workouts and day wrap-ups show up here.", color = C.Muted)
         }
-        items(list, key = { it.key }) { i -> InsightCard(i, today) }
+        items(list.distinctBy { it.key }, key = { it.key }) { i -> InsightCard(i, today) }
     }
 }
 

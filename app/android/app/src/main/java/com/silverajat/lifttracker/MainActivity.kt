@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.EditNote
@@ -139,11 +140,17 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        // crashing over and over: nothing else is started, just the report to send
+        if (CrashLog.looping()) {
+            stuck = true
+            setContent { LiftTheme { CrashScreen(onShare = { CrashLog.share(this) }, onOpen = { CrashLog.clearLoop(); recreate() }) } }
+            return
+        }
         com.silverajat.lifttracker.activity.RunTracker.restore(this)
         InsightEngine.channels(this)
         InsightEngine.schedule(this)
         com.silverajat.lifttracker.journal.Reminders.channel(this)
-        Thread { com.silverajat.lifttracker.journal.Reminders.restore(applicationContext) }.start()
+        Thread { runCatching { com.silverajat.lifttracker.journal.Reminders.restore(applicationContext) }.onFailure { CrashLog.save(it, "Reminders failed") } }.start()
         if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED)
             askNotify.launch(Manifest.permission.POST_NOTIFICATIONS)
         intent?.getStringExtra("tab")?.let { openFrom(it) }
@@ -242,10 +249,13 @@ class MainActivity : ComponentActivity() {
 
     /** The pod is only worn at the gym: look for it on the Gym tab or during a workout. */
     private var wantPod = false
+    /** Showing only the crash report ([CrashLog.looping]). */
+    private var stuck = false
 
     /** Focus timer: switching to another app pauses growth; just locking the phone doesn't. */
     override fun onStop() {
         super.onStop()
+        if (stuck) return
         val screenOn = getSystemService(android.os.PowerManager::class.java)?.isInteractive ?: true
         if (screenOn && !isChangingConfigurations) garden.leftApp()
         // let go of the pod when the app goes to the background with no workout running (21 Dec: left on the Gym tab,
@@ -255,14 +265,25 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        if (stuck) return
         garden.cameBack()
     }
 
     override fun onResume() {
         super.onResume()
+        if (stuck) return
         if (wantPod) vm.wantPod(true)   // back on the Gym tab: cancel a pending let-go
         if (wantPod && vm.pod.hasPermissions()) vm.pod.connect()
         hub.refreshHealth()
         hub.reloadInsights()
+    }
+}
+
+@androidx.compose.runtime.Composable
+private fun CrashScreen(onShare: () -> Unit, onOpen: () -> Unit) {
+    Column(Modifier.fillMaxSize().background(C.Bg).padding(24.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center) {
+        Text("Life keeps crashing", style = androidx.compose.material3.MaterialTheme.typography.headlineMedium, color = C.Text)
+        androidx.compose.material3.TextButton(onClick = onShare) { Text("Share crash report", color = C.Accent) }
+        androidx.compose.material3.TextButton(onClick = onOpen) { Text("Open anyway", color = C.Accent) }
     }
 }

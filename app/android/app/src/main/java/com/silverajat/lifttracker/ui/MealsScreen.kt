@@ -82,7 +82,6 @@ fun MealsScreen(hub: HubViewModel, startOnLog: Boolean = false) {
     val date by hub.date.collectAsStateWithLifecycle()
     val entries by hub.entries.collectAsStateWithLifecycle()
     val weights by hub.weights.collectAsStateWithLifecycle()
-    val fullDays by hub.fullDays.collectAsStateWithLifecycle()
     val walks by hub.walks.collectAsStateWithLifecycle()
     val zone = ZoneId.systemDefault()
     val today = LocalDate.now(zone)
@@ -155,7 +154,7 @@ fun MealsScreen(hub: HubViewModel, startOnLog: Boolean = false) {
             }
         }
         if (view == 0) {
-            netItems(analysis, todayEntries, goal, onWeight = { weightOpen = true }, weights = weights, fullDays = fullDays, onFullDay = hub::markFullDay)
+            netItems(analysis, todayEntries, goal, onWeight = { weightOpen = true }, weights = weights, onFullDay = hub::markFullDay)
             return@LazyColumn
         }
         item {

@@ -3,7 +3,6 @@ package com.silverajat.lifttracker
 import android.app.Application
 import android.content.Context
 import androidx.lifecycle.AndroidViewModel
-import androidx.lifecycle.viewModelScope
 import com.silverajat.lifttracker.chat.ChatContext
 import com.silverajat.lifttracker.chat.ChatMessage
 import com.silverajat.lifttracker.chat.ChatStore
@@ -99,7 +98,7 @@ class HubViewModel(app: Application) : AndroidViewModel(app) {
 
     fun loadModels(key: String = _apiKey.value) {
         if (key.isBlank()) return
-        viewModelScope.launch {
+        safeScope.launch {
             val r = withContext(Dispatchers.IO) { runCatching { Gpt.models(key) } }
             r.onSuccess { _models.value = it; _modelsError.value = null }.onFailure { _modelsError.value = it.message }
         }
@@ -209,7 +208,7 @@ class HubViewModel(app: Application) : AndroidViewModel(app) {
 
     /** "Connect Google Health" (or the weekly reconnect): asks Google; the screen shows its approval if it needs one. */
     fun connectGoogleHealth() {
-        viewModelScope.launch {
+        safeScope.launch {
             val (token, consent) = ghToken()
             _ghConsent.value = consent
             if (token != null) syncGoogleHealth(token) else _gh.value = ghState()
@@ -224,7 +223,7 @@ class HubViewModel(app: Application) : AndroidViewModel(app) {
         }.getOrNull()
         val token = res?.accessToken
         if (token == null) { gh = gh.copy(errors = listOf("Not approved")); _gh.value = ghState(); return }
-        viewModelScope.launch { syncGoogleHealth(token) }
+        safeScope.launch { syncGoogleHealth(token) }
     }
 
     fun disconnectGoogleHealth() {
@@ -265,7 +264,7 @@ class HubViewModel(app: Application) : AndroidViewModel(app) {
     /** On each Health Connect sync: quietly refresh the extras too (no screen; if Google wants approval, it shows in the data check). */
     private fun syncGoogleHealthQuietly() {
         if (!gh.connected || ghJob?.isActive == true) return
-        ghJob = viewModelScope.launch {
+        ghJob = safeScope.launch {
             val (token, consent) = ghToken()
             _ghConsent.value = consent
             if (token != null) syncGoogleHealth(token) else _gh.value = ghState()
@@ -299,7 +298,7 @@ class HubViewModel(app: Application) : AndroidViewModel(app) {
         // a sync already running (opening the app fires this from two places): let it finish
         if (healthJob?.isActive == true && !force && !full) return
         healthJob?.cancel()
-        healthJob = viewModelScope.launch {
+        healthJob = safeScope.launch {
             val granted = health.granted()
             if (granted.isEmpty()) { _healthState.value = HealthState.NEEDS_PERMISSION; return@launch }
             if (_days.value.isEmpty()) _healthState.value = HealthState.LOADING
@@ -354,7 +353,7 @@ class HubViewModel(app: Application) : AndroidViewModel(app) {
     fun checkInsights(force: Boolean = false) {
         if (_checking.value) return
         _checking.value = true
-        viewModelScope.launch {
+        safeScope.launch {
             withContext(Dispatchers.IO) { runCatching { InsightEngine.run(getApplication(), force) } }
             reloadInsights()
             _checking.value = false
@@ -429,7 +428,7 @@ class HubViewModel(app: Application) : AndroidViewModel(app) {
      * call it whenever the Today tab is shown or data changes.
      */
     fun refreshAnalysis() {
-        viewModelScope.launch {
+        safeScope.launch {
             val today = LocalDate.now(zone)
             // past midnight: the Food tab and today's log move to the new day here too, since this runs first on resume
             // (13 Dec review: only refreshFuel checked, and this had already moved analysisDate on, so food logged
@@ -495,7 +494,7 @@ class HubViewModel(app: Application) : AndroidViewModel(app) {
     fun estimatePhoto(jpeg: ByteArray, answers: List<String>, description: String = "", onDone: (com.silverajat.lifttracker.meals.PhotoMeal.Estimate?, String?) -> Unit) {
         val key = _apiKey.value
         if (key.isBlank()) { onDone(null, "Add your OpenAI key in the chat settings first."); return }
-        viewModelScope.launch {
+        safeScope.launch {
             val instr = com.silverajat.lifttracker.meals.PhotoMeal.instructions(photoFixes.all(), home = com.silverajat.lifttracker.meals.MealPlan.homeOn(LocalDate.now()))
             val examples = withContext(Dispatchers.IO) { photoRefs + photoLog.newest(4).map { it.jpeg to it.text } }
             val said = description.trim().takeIf { it.isNotEmpty() }?.let {
@@ -528,7 +527,7 @@ class HubViewModel(app: Application) : AndroidViewModel(app) {
         }
         photoFixes.add(fixes)
         val items = est.items.mapIndexedNotNull { i, it -> grams.getOrNull(i)?.let { g -> it.at(g) } }
-        if (jpeg != null) viewModelScope.launch(Dispatchers.IO) { photoLog.save(jpeg, est.name, items) }
+        if (jpeg != null) safeScope.launch(Dispatchers.IO) { photoLog.save(jpeg, est.name, items) }
         logCustom(slot, "📷 " + est.name, items.fold(Macros.ZERO) { a, x -> a + x.macros })
     }
 
@@ -539,7 +538,7 @@ class HubViewModel(app: Application) : AndroidViewModel(app) {
     fun estimateFood(what: String, onDone: (Macros?) -> Unit) {
         val key = _apiKey.value
         if (key.isBlank() || what.isBlank()) { onDone(null); return }
-        viewModelScope.launch {
+        safeScope.launch {
             val m = runCatching {
                 val text = withContext(Dispatchers.IO) {
                     Gpt.send(key, _model.value,
@@ -588,7 +587,7 @@ class HubViewModel(app: Application) : AndroidViewModel(app) {
     private fun refreshWalks() {
         val list = _entries.value.filter { it.foodId in mains }
         if (list.isEmpty()) return
-        viewModelScope.launch {
+        safeScope.launch {
             val out = HashMap(_walks.value)
             for (e in list) {
                 val from = Instant.ofEpochMilli(e.timeMs)
@@ -615,7 +614,7 @@ class HubViewModel(app: Application) : AndroidViewModel(app) {
 
     fun refreshActivities() {
         _activities.value = activityStore.all()
-        viewModelScope.launch {
+        safeScope.launch {
             var list = _activities.value
             // what the watch logged over activities you entered calories for (last 3 days: it can sync late), so only
             // the part on top of that is added (ManualBurn)
@@ -690,7 +689,7 @@ class HubViewModel(app: Application) : AndroidViewModel(app) {
                 // rewrite its summary in the Insights feed too (no new notification), or remove it if hidden
                 val key = "act-${item.start.toEpochMilli()}"
                 val old = insightStore.all().firstOrNull { it.key == key }
-                if (old != null) viewModelScope.launch {
+                if (old != null) safeScope.launch {
                     val w = _days.value.flatMap { it.workouts }.firstOrNull { it.start == item.start }?.let { overrides.fix(it) }
                     val updated = if (w == null) null else {
                         val st = withContext(Dispatchers.IO) { health.activityStats(w.start, w.end) }
@@ -773,7 +772,7 @@ class HubViewModel(app: Application) : AndroidViewModel(app) {
         if (!force && _healthState.value == HealthState.LOADING) return
         _taking.value = true
         _takeError.value = null
-        viewModelScope.launch {
+        safeScope.launch {
             val r = runCatching {
                 val ctx = contextText()
                 withContext(Dispatchers.IO) { com.silverajat.lifttracker.chat.Coach.ask(key, _model.value, ctx, com.silverajat.lifttracker.chat.Coach.DAILY) }
@@ -828,7 +827,7 @@ class HubViewModel(app: Application) : AndroidViewModel(app) {
         chatStore.save(history)
         _sending.value = true
         _chatError.value = null
-        viewModelScope.launch {
+        safeScope.launch {
             val result = runCatching {
                 val system = contextText()
                 withContext(Dispatchers.IO) { Gpt.send(key, _model.value, system, history.takeLast(30)) }
@@ -843,7 +842,7 @@ class HubViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     init {
-        viewModelScope.launch { com.silverajat.lifttracker.activity.RunTracker.saved.collect { if (it != null) refreshActivities() } }
+        safeScope.launch { com.silverajat.lifttracker.activity.RunTracker.saved.collect { if (it != null) refreshActivities() } }
         refreshActivities()
         refreshHealth()
         refreshAnalysis()

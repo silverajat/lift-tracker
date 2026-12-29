@@ -112,7 +112,7 @@ fun ChatScreen(hub: HubViewModel, onBack: () -> Unit) {
                     }
                 }
             }
-            items(chat, key = { it.timeMs.toString() + it.role }) { m -> Bubble(m.role == "user", m.text) }
+            items(chat.distinctBy { it.timeMs.toString() + it.role }, key = { it.timeMs.toString() + it.role }) { m -> Bubble(m.role == "user", m.text) }
             if (sending) item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     CircularProgressIndicator(Modifier.padding(4.dp).size(18.dp), color = C.Accent, strokeWidth = 2.dp)

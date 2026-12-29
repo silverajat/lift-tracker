@@ -30,7 +30,7 @@ import java.util.Locale
 
 /** Keeps a live run or session going with the screen off: GPS, a notification, km splits read out. */
 class RunService : Service() {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main + com.silverajat.lifttracker.CrashLog.guard)
     private var tts: TextToSpeech? = null
     private val listener = LocationListener { RunTracker.onLocation(it) }
     /** Keeps the CPU awake with the screen off, so GPS fixes keep coming on phones that throttle background apps. */

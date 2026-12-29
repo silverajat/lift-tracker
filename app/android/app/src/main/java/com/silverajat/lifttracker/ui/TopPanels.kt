@@ -107,6 +107,11 @@ fun SettingsScreen(hub: HubViewModel, vm: com.silverajat.lifttracker.AppViewMode
                 Toggle("At home in Indonesia", if (home) "Vegetarian meal plan, and the home gym's own lift history" else "Singapore meal plan and gym", home) { hub.setPlanHome(it) }
             }
         }
+        if (com.silverajat.lifttracker.CrashLog.text().isNotEmpty()) item {
+            Group("Crash report") {
+                androidx.compose.material3.TextButton(onClick = { com.silverajat.lifttracker.CrashLog.share(ctx) }) { Text("Share", color = C.Accent) }
+            }
+        }
         item {
             Group("Focus timer") {
                 PrefToggle(prefs, GardenViewModel.PAUSE_AWAY, "Pause while I'm in other apps", "Locking the phone doesn't pause it")

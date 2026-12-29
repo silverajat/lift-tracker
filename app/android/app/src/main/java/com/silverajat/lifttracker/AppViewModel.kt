@@ -5,7 +5,6 @@ import android.content.Context
 import android.os.VibrationEffect
 import android.os.VibratorManager
 import androidx.lifecycle.AndroidViewModel
-import androidx.lifecycle.viewModelScope
 import com.silverajat.lifttracker.ble.PodClient
 import com.silverajat.lifttracker.ble.PodStatus
 import com.silverajat.lifttracker.ble.PodConn
@@ -68,7 +67,7 @@ data class ActiveSet(
 data class NextSet(val ex: Exercise, val setNo: Int, val weight: Double, val addons: Int, val warmup: Boolean)
 
 class AppViewModel(app: Application) : AndroidViewModel(app) {
-    val pod = PodClient(app, viewModelScope)
+    val pod = PodClient(app, safeScope)
     private val _podSeen = MutableStateFlow<Pair<PodStatus, Long>?>(null)
     /** The pod's last status and when it was received. */
     val podSeen: StateFlow<Pair<PodStatus, Long>?> = _podSeen
@@ -137,7 +136,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             emit(System.currentTimeMillis())
             delay(200)
         }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), System.currentTimeMillis())
+    }.stateIn(safeScope, SharingStarted.WhileSubscribed(5_000), System.currentTimeMillis())
 
     private val counter = RepCounter(PodProtocol.STREAM_HZ)
 
@@ -196,10 +195,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         _session.value = _history.value.firstOrNull {
             it.endMs == null && System.currentTimeMillis() - it.startMs < 4 * 3600_000L
         }
-        viewModelScope.launch {
+        safeScope.launch {
             pod.samples.collect { s ->
                 if (collecting && counter.add(s) && countJob?.isActive != true) {
-                    countJob = viewModelScope.launch {
+                    countJob = safeScope.launch {
                         val snap = counter.snapshot()
                         val n = withContext(Dispatchers.Default) { RepCounter.count(snap, PodProtocol.STREAM_HZ, counter.params, counter.oneArm, counter.firstSide) }
                         if (collecting) _liveReps.value = segmentReps + perSide(hold.update(n, snap.size))
@@ -212,16 +211,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 }
             }
         }
-        viewModelScope.launch(Dispatchers.Default) { runCatching { autoEndOff = checkAutoEnd(_model.value) } }
+        safeScope.launch(Dispatchers.Default) { runCatching { autoEndOff = checkAutoEnd(_model.value) } }
         // pod v2 sets now get their own fit: redo the model once with this version
         // v3 (15 Dec): lifts on different equipment at home count with their own settings (Routines.countKey), so
         // relearn once: the Singapore lifts then learn from Singapore sets only again
         if (prefs.getInt("model_v", 0) < 4) { prefs.edit().putInt("model_v", 4).apply(); retrain() }
-        viewModelScope.launch {
+        safeScope.launch {
             // the pod's last status with when it came, for Settings (the app lets go of the pod outside the gym)
             pod.status.collect { st -> if (st != null) _podSeen.value = st to System.currentTimeMillis() }
         }
-        viewModelScope.launch {
+        safeScope.launch {
             // pod v2: tapping it twice ends the set (a reconnect only sets the starting count)
             var last: Int? = null
             var wasReady = false
@@ -235,7 +234,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 if (prev != null && t != prev && _phase.value == Phase.LIFTING) stopSet()
             }
         }
-        viewModelScope.launch {
+        safeScope.launch {
             // Whenever the pod (re)connects, make sure it isn't auto-recording.
             pod.conn.collect {
                 if (it != PodConn.READY) return@collect
@@ -417,7 +416,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val end = System.currentTimeMillis() + countdownMs
         _countdownEndsAt.value = end
         countdownJob?.cancel()
-        countdownJob = viewModelScope.launch {
+        countdownJob = safeScope.launch {
             for (left in secs downTo 1) {
                 if (left <= 3 || left == secs) tick(40)
                 delay((end - System.currentTimeMillis()) - (left - 1) * 1000L)
@@ -519,7 +518,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         _phase.value = Phase.LIFTING
         restJob?.cancel()
         _restEndsAt.value = null
-        viewModelScope.launch {
+        safeScope.launch {
             val ok = pod.send(
                 PodProtocol.start(
                     exercise = ex.id, day = ex.day.id, setNo = set.setNo, warmup = set.warmup,
@@ -542,7 +541,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         _autoEnding.value = System.currentTimeMillis() + AUTO_END_GRACE_MS
         tick(60)
         autoEndJob?.cancel()
-        autoEndJob = viewModelScope.launch {
+        autoEndJob = safeScope.launch {
             delay(AUTO_END_GRACE_MS)
             if (_autoEnding.value != null && _phase.value == Phase.LIFTING) stopSet(cutAt = end.cut)
             _autoEnding.value = null
@@ -569,7 +568,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val firstSide = counter.firstSide
         val idx = segments.size
         segments += raw
-        viewModelScope.launch {
+        safeScope.launch {
             val full = if (raw.size < PodProtocol.STREAM_HZ) 0
                 else withContext(Dispatchers.Default) { RepCounter.count(raw, PodProtocol.STREAM_HZ, p, oneArm, firstSide) }
             if (hold.collapsed(full) && idx < segments.size) segments[idx] = hold.cut(raw, full)
@@ -610,7 +609,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val p = counter.params
         val oneArm = counter.oneArm
         val firstSide = counter.firstSide
-        viewModelScope.launch {
+        safeScope.launch {
             // the end of the set (re-racking, picking up the phone) can wipe the count: cut it back
             if (last != null) {
                 val full = if (last.size < PodProtocol.STREAM_HZ) 0
@@ -665,7 +664,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         // Send Stop whenever the pod is there (even if Start's reply was slow):
         // Stop with nothing recording is harmless.
         if (pod.conn.value == PodConn.READY) {
-            viewModelScope.launch {
+            safeScope.launch {
                 if (pod.send(PodProtocol.stop(live))) {
                     // The pod reports the new recording's id once it has closed it.
                     val rec = withTimeoutOrNull(3_000) {
@@ -698,7 +697,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         // Keep the set's data: with the count you confirmed, it's what the counter learns from.
         if (setData.size >= PodProtocol.STREAM_HZ && Routines.podCounts(set.exerciseId)) {
             val d = setData
-            viewModelScope.launch(Dispatchers.IO) { raw.save(session.id, log.exerciseId, log.setNo, d) }
+            safeScope.launch(Dispatchers.IO) { raw.save(session.id, log.exerciseId, log.setNo, d) }
         }
         setData = emptyList()
         val updated = session.copy(sets = session.sets.filterNot {
@@ -706,7 +705,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         } + log)
         _session.value = updated
         saveSession(updated)
-        set.podRec?.let { rec -> viewModelScope.launch { pod.send(PodProtocol.confirm(rec, reps)) } }
+        set.podRec?.let { rec -> safeScope.launch { pod.send(PodProtocol.confirm(rec, reps)) } }
         _active.value = null
         _analysis.value = null
         _phase.value = Phase.READY
@@ -757,7 +756,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      */
     fun retrain() {
         trainJob?.cancel()
-        trainJob = viewModelScope.launch {
+        trainJob = safeScope.launch {
             _training.value = true
             val m = withContext(Dispatchers.Default) {
                 val hz = PodProtocol.STREAM_HZ
@@ -814,7 +813,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (done.sets.isNotEmpty()) {
             val app = getApplication<Application>()
             val hist = liftHistory()
-            viewModelScope.launch(Dispatchers.Default) {
+            safeScope.launch(Dispatchers.Default) {
                 runCatching {
                     com.silverajat.lifttracker.insights.InsightEngine.post(app,
                         com.silverajat.lifttracker.insights.Insights.workout(done, hist, java.time.ZoneId.systemDefault(),
@@ -851,7 +850,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun wantPod(on: Boolean) {
         releaseJob?.cancel()
         if (on) return
-        releaseJob = viewModelScope.launch {
+        releaseJob = safeScope.launch {
             delay(3_000)              // a sync that's about to start (after Finish) gets going first
             syncJob?.join()
             if (_session.value == null) pod.disconnect()
@@ -859,7 +858,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun podV2(block: suspend () -> Unit) {
-        if (pod.conn.value == PodConn.READY && pod.status.value?.v2 == true) viewModelScope.launch { block() }
+        if (pod.conn.value == PodConn.READY && pod.status.value?.v2 == true) safeScope.launch { block() }
     }
 
     /**
@@ -868,7 +867,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      */
     fun syncPod() {
         if (syncJob?.isActive == true) return
-        syncJob = viewModelScope.launch {
+        syncJob = safeScope.launch {
             try {
                 val st = pod.status.value ?: return@launch
                 if (!st.v2 || st.recordings == 0 || _session.value != null) return@launch
@@ -919,7 +918,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val end = System.currentTimeMillis() + seconds * 1000L
         _restEndsAt.value = end
         restJob?.cancel()
-        restJob = viewModelScope.launch {
+        restJob = safeScope.launch {
             delay(end - System.currentTimeMillis())
             buzz()
             autoStartNext()
@@ -930,7 +929,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val end = (_restEndsAt.value ?: return) + seconds * 1000L
         _restEndsAt.value = end
         restJob?.cancel()
-        restJob = viewModelScope.launch {
+        restJob = safeScope.launch {
             delay((end - System.currentTimeMillis()).coerceAtLeast(0))
             buzz()
             autoStartNext()

@@ -446,4 +446,25 @@ class FuelTest {
             assertTrue("$a0 -> $a1", a1 > a0)
         } finally { FD.use(emptySet()) }
     }
+
+    @Test fun aUsualAmountPastThePlansMaxDoesntCrash() {
+        val F = com.silverajat.lifttracker.meals.Foods
+        val P = com.silverajat.lifttracker.meals.MealPlan
+        val was = F.usual
+        val wasHome = P.home
+        try {
+            P.home = true
+            for (oats in listOf(5.0, 60.0, 80.0)) {
+                F.usual = mapOf("oats" to mapOf("g" to oats))
+                for (i in 0L..6L) P.range(LocalDate.of(2026, 12, 28).plusDays(i)).let { assertTrue(it.start <= it.endInclusive) }
+            }
+        } finally { F.usual = was; P.home = wasHome }
+    }
+
+    @Test fun crashLoopNeedsTwoRecentCrashes() {
+        val c = com.silverajat.lifttracker.CrashLog
+        assertTrue(!c.looping(listOf(1_000_000L), 1_010_000L))
+        assertTrue(c.looping(listOf(1_000_000L, 1_020_000L), 1_030_000L))
+        assertTrue(!c.looping(listOf(1_000_000L, 1_020_000L), 2_000_000L))
+    }
 }

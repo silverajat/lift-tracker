@@ -154,7 +154,9 @@ class ReminderReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, i: Intent) {
         val done = goAsync()
         Thread {
-            try { Reminders.handle(ctx.applicationContext, i) } finally { done.finish() }
+            try { Reminders.handle(ctx.applicationContext, i) }
+            catch (e: Exception) { com.silverajat.lifttracker.CrashLog.save(e, "Reminder failed") }
+            finally { done.finish() }
         }.start()
     }
 }
