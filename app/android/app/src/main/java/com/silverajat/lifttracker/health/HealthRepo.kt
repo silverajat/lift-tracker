@@ -1,5 +1,6 @@
 package com.silverajat.lifttracker.health
 
+import kotlinx.coroutines.sync.withLock
 import kotlin.math.roundToInt
 import android.content.Context
 import androidx.health.connect.client.HealthConnectClient
@@ -61,6 +62,8 @@ class HealthRepo(private val context: Context) {
 
     val requested: Set<String> get() = permissions + backgroundPermission + historyPermission
 
+    private companion object { val oneRead = kotlinx.coroutines.sync.Mutex() }
+
     fun available(): Boolean = HealthConnectClient.getSdkStatus(context) == HealthConnectClient.SDK_AVAILABLE
 
     private val client by lazy { HealthConnectClient.getOrCreate(context) }
@@ -79,8 +82,38 @@ class HealthRepo(private val context: Context) {
         return out
     }
 
-    /** The last [n] days (oldest first), today included. Missing permissions just give nulls. */
-    suspend fun days(n: Int, hrMax: Int, zone: ZoneId = ZoneId.systemDefault()): List<HealthDay> {
+    /** Like [readAll], keeping only what [f] makes of each record: the records themselves go page by page. */
+    private suspend fun <T : Record, R> readMap(type: KClass<T>, start: Instant, end: Instant, f: (T) -> R): List<R> {
+        val out = ArrayList<R>()
+        var token: String? = null
+        do {
+            val r = client.readRecords(ReadRecordsRequest(type, TimeRangeFilter.between(start, end), pageSize = 1000, pageToken = token))
+            r.records.mapTo(out, f)
+            token = r.pageToken
+        } while (!token.isNullOrEmpty())
+        return out
+    }
+
+    /** One day's heart rate; null when it couldn't be read. */
+    private suspend fun hrOn(d: LocalDate, zone: ZoneId): List<HrSample>? {
+        val from = d.atStartOfDay(zone).toInstant()
+        val to = minOf(d.plusDays(1).atStartOfDay(zone).toInstant(), Instant.now())
+        if (from >= to) return emptyList()
+        // from 2 h earlier: a record that started before midnight has readings on this day too
+        return try {
+            readMap(HeartRateRecord::class, from.minus(Duration.ofHours(2)), to) { r ->
+                r.samples.filter { it.time >= from && it.time < to }.map { HrSample(it.time, it.beatsPerMinute.toInt()) }
+            }.flatten()
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { null }
+    }
+
+    /**
+     * The last [n] days (oldest first), today included. Missing permissions just give nulls. One read at a time: the app
+     * and the background check each reading 90 days at once ran the phone out of memory (29 Dec).
+     */
+    suspend fun days(n: Int, hrMax: Int, zone: ZoneId = ZoneId.systemDefault()): List<HealthDay> = oneRead.withLock { readDays(n, hrMax, zone) }
+
+    private suspend fun readDays(n: Int, hrMax: Int, zone: ZoneId): List<HealthDay> {
         val g = granted()
         fun has(t: KClass<out Record>) = HealthPermission.getReadPermission(t) in g
         val today = LocalDate.now(zone)
@@ -140,18 +173,16 @@ class HealthRepo(private val context: Context) {
         }.getOrDefault(emptyMap()) else emptyMap()
 
         val hrv = if (has(HeartRateVariabilityRmssdRecord::class)) runCatching {
-            readAll(HeartRateVariabilityRmssdRecord::class, start, end).groupBy { dayOf(it.time) }
-                .mapValues { (_, v) -> v.map { it.time to it.heartRateVariabilityMillis } }
+            readMap(HeartRateVariabilityRmssdRecord::class, start, end) { it.time to it.heartRateVariabilityMillis }.groupBy { dayOf(it.first) }
         }.getOrDefault(emptyMap()) else emptyMap()
 
         val spo2 = if (has(OxygenSaturationRecord::class)) runCatching {
-            readAll(OxygenSaturationRecord::class, start, end).groupBy { dayOf(it.time) }
-                .mapValues { (_, v) -> v.map { it.percentage.value }.average() }
+            readMap(OxygenSaturationRecord::class, start, end) { dayOf(it.time) to it.percentage.value }.groupBy({ it.first }, { it.second })
+                .mapValues { (_, v) -> v.average() }
         }.getOrDefault(emptyMap()) else emptyMap()
 
         val resp = if (has(RespiratoryRateRecord::class)) runCatching {
-            readAll(RespiratoryRateRecord::class, start, end).groupBy { dayOf(it.time) }
-                .mapValues { (_, v) -> v.map { it.time to it.rate } }
+            readMap(RespiratoryRateRecord::class, start, end) { it.time to it.rate }.groupBy { dayOf(it.first) }
         }.getOrDefault(emptyMap()) else emptyMap()
 
         // skin temperature: the night's average change from the watch's own baseline, on the day you wake up
@@ -174,51 +205,57 @@ class HealthRepo(private val context: Context) {
                 .mapValues { (_, v) -> summarise(v.maxBy { Duration.between(it.startTime, it.endTime) }) }
         }.getOrDefault(emptyMap()) else emptyMap()
 
-        val hr = if (has(HeartRateRecord::class)) runCatching {
-            readAll(HeartRateRecord::class, start, end).flatMap { r -> r.samples.map { HrSample(it.time, it.beatsPerMinute.toInt()) } }
-                .groupBy { dayOf(it.time) }
-        }.getOrDefault(emptyMap()) else emptyMap()
-
-        val distances = if (has(DistanceRecord::class)) runCatching { readAll(DistanceRecord::class, start, end) }.getOrDefault(emptyList()) else emptyList()
-
-        // each workout with its own heart rate, strain and distance
-        val workouts = if (has(ExerciseSessionRecord::class)) runCatching {
+        val exercise = if (has(ExerciseSessionRecord::class)) runCatching {
             readAll(ExerciseSessionRecord::class, start, end).groupBy { dayOf(it.startTime) }
-                .mapValues { (d, v) ->
-                    v.map { w ->
-                        val inside = hr[d].orEmpty().filter { it.time >= w.startTime && it.time <= w.endTime }
-                        val km = distances.filter { it.startTime < w.endTime && it.endTime > w.startTime }
-                            .sumOf { it.distance.inMeters } / 1000.0
-                        Workout(
-                            w.startTime, w.endTime, exerciseName(w.exerciseType), w.title,
-                            avgHr = inside.takeIf { it.size >= 3 }?.map { it.bpm }?.average()?.toInt(),
-                            maxHr = inside.maxOfOrNull { it.bpm },
-                            trimp = Scores.load(inside, rhr[d], hrMax)?.trimp,
-                            distanceKm = km.takeIf { it > 0.05 },
-                        )
-                    }
-                }
         }.getOrDefault(emptyMap()) else emptyMap()
 
-        // a long "awake" stretch the heart rate says was sleep counts as sleep (SleepRepair, 24 Dec)
-        val sleep = sleepRead.mapValues { (d, s) -> SleepRepair.repair(s, hr[d].orEmpty() + hr[d.minusDays(1)].orEmpty()) }
-        return generateSequence(first) { it.plusDays(1) }.takeWhile { !it.isAfter(today) }.map { d ->
-            HealthDay(
+        // heart rate is by far the most data (a reading every few seconds): one day at a time, keeping only that day and
+        // the night before it. All 90 days at once outgrew the app's 256 MB (29 Dec: it crashed on every open)
+        val canHr = has(HeartRateRecord::class)
+        val out = ArrayList<HealthDay>()
+        var before: List<HrSample>? = if (canHr) hrOn(first.minusDays(1), zone) else null
+        var d = first
+        while (!d.isAfter(today)) {
+            val dayHr = if (canHr) hrOn(d, zone) else null
+            val hrNow = dayHr.orEmpty()
+            val night = before.orEmpty() + hrNow
+            // each workout with its own heart rate, strain and distance
+            val workouts = exercise[d].orEmpty().map { w ->
+                val inside = hrNow.filter { it.time >= w.startTime && it.time <= w.endTime }
+                val km = if (has(DistanceRecord::class)) runCatching {
+                    readMap(DistanceRecord::class, w.startTime.minus(Duration.ofHours(1)), w.endTime) {
+                        if (it.startTime < w.endTime && it.endTime > w.startTime) it.distance.inMeters else 0.0 }.sum() / 1000.0
+                }.getOrDefault(0.0) else 0.0
+                Workout(
+                    w.startTime, w.endTime, exerciseName(w.exerciseType), w.title,
+                    avgHr = inside.takeIf { it.size >= 3 }?.map { it.bpm }?.average()?.toInt(),
+                    maxHr = inside.maxOfOrNull { it.bpm },
+                    trimp = Scores.load(inside, rhr[d], hrMax)?.trimp,
+                    distanceKm = km.takeIf { it > 0.05 },
+                )
+            }
+            // a long "awake" stretch the heart rate says was sleep counts as sleep (SleepRepair, 24 Dec); not when the
+            // heart rate couldn't be read, which would look like the watch losing him
+            val sleep = sleepRead[d]?.let { if (dayHr == null || before == null) it else SleepRepair.repair(it, night) }
+            out += HealthDay(
                 date = d, steps = steps[d], kcalTotal = kcalTotal[d], kcalActive = kcalActive[d],
                 // if the Fitbit doesn't share resting HR, work it out from last night's heart rate
-                restingHr = rhr[d] ?: restingFromHr(hr[d].orEmpty() + hr[d.minusDays(1)].orEmpty(), sleep[d]),
+                restingHr = rhr[d] ?: restingFromHr(night, sleep),
                 // recovery is about last night, so only last night's readings count: anything recorded during the
                 // day (or a resting HR the Fitbit revises as the day goes on) would move the score after waking
-                hrvMs = night(hrv[d], sleep[d]), spo2 = spo2[d], respRate = night(resp[d], sleep[d]), sleep = sleep[d],
-                nightHr = sleep[d]?.let { lowestInSleep(hr[d].orEmpty() + hr[d.minusDays(1)].orEmpty(), it) },
+                hrvMs = night(hrv[d], sleep), spo2 = spo2[d], respRate = night(resp[d], sleep), sleep = sleep,
+                nightHr = sleep?.let { lowestInSleep(night, it) },
                 // read up to now: Health Connect fills the time since the watch's last sync with resting burn itself
                 readMin = if (d == today) java.time.LocalTime.now(zone).let { it.hour * 60 + it.minute } else null,
                 kcalHours = kcalHours[d]?.toList(),
-                workouts = workouts[d] ?: emptyList(),
-                load = hr[d]?.let { Scores.load(it, rhr[d], hrMax) },
+                workouts = workouts,
+                load = Scores.load(hrNow, rhr[d], hrMax),
                 skinTempC = skin[d], vo2max = vo2[d],
             )
-        }.toList()
+            before = dayHr
+            d = d.plusDays(1)
+        }
+        return out
     }
 
     /** Readings up to an hour after waking (all of the day's, if none are). */

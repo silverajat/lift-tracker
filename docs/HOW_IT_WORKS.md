@@ -262,6 +262,7 @@ Level n starts at 100 × n(n−1)/2 points.
 | Mind | 10 for planning, 15 per main task done, 25 for reflecting, 1 per minute read (90 a day at most), 50 per book finished |
 
 ## Crashes
+Heart rate is read one day at a time (29 Dec): all 90 days at once ran the app out of memory. The daily re-read covers the last 16 days; older days stay as saved.
 The last 5 crashes and failed background jobs are kept on the phone (Settings, Crash report, Share). A background job that fails (a Fitbit read, say) stops on its own without closing the app. After 2 crashes in 3 minutes the app opens to the report instead, with "Open anyway".
 
 ## Sources

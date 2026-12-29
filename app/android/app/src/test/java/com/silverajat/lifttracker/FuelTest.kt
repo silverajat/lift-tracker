@@ -467,4 +467,14 @@ class FuelTest {
         assertTrue(c.looping(listOf(1_000_000L, 1_020_000L), 1_030_000L))
         assertTrue(!c.looping(listOf(1_000_000L, 1_020_000L), 2_000_000L))
     }
+
+    @Test fun theDailyReadIsShortOnceTheresHistory() {
+        val HC = com.silverajat.lifttracker.health.HealthCache
+        fun saved(n: Int) = com.silverajat.lifttracker.health.HealthCache.Saved((0 until n).map {
+            com.silverajat.lifttracker.health.HealthDay(LocalDate.of(2026, 12, 29).minusDays(it.toLong()), 1, 2000.0, 1.0, 55, 60.0, 97.0, 15.0, null, emptyList(), null) }, 0, 0)
+        assertEquals(90, HC.span(null, false))
+        assertEquals(90, HC.span(saved(5), false))
+        assertEquals(16, HC.span(saved(60), false))
+        assertEquals(90, HC.span(saved(60), true))    // a new max heart rate: every day's strain again
+    }
 }

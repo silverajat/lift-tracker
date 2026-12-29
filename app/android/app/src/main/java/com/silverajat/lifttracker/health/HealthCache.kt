@@ -112,6 +112,12 @@ class HealthCache(root: File) {
     }
 
     companion object {
+        /** The daily re-read: enough for late syncs and the 2 weeks of hourly burn; older days are final in the saved copy. */
+        const val DAILY_DAYS = 16
+        /** How many days a re-read of everything recent needs: all of them only the first time or when [everything]. */
+        fun span(saved: Saved?, everything: Boolean) =
+            if (everything || saved == null || saved.days.size < 20) com.silverajat.lifttracker.FIRST_DAYS else DAILY_DAYS
+
         /**
          * The saved copy has the burn hour by hour for fewer than 5 of the last 2 weeks (18 Dec: the quick 3-day re-read
          * only fetches 2 days of it, so until the next daily full read today's extra burn fell back to the old projection,

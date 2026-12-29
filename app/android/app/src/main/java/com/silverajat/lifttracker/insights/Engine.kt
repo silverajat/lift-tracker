@@ -237,7 +237,7 @@ object InsightEngine {
             }
             val full = saved == null || saved.days.size < 20 || System.currentTimeMillis() - saved.fullMs > 24 * 3600_000L ||
                 com.silverajat.lifttracker.health.HealthCache.needsHours(saved.days, saved.fullMs)
-            val fresh = runCatching { health.days(if (full) com.silverajat.lifttracker.FIRST_DAYS else 3, hrMax) }.getOrDefault(emptyList())
+            val fresh = runCatching { health.days(if (full) com.silverajat.lifttracker.health.HealthCache.span(saved, false) else 3, hrMax) }.getOrDefault(emptyList())
             val d = if (fresh.isEmpty()) saved?.days.orEmpty() else if (saved == null) fresh else hcache.merge(saved.days, fresh)
             if (fresh.isNotEmpty()) hcache.save(d, full && fresh.any { it.kcalTotal != null })
             daysCache = com.silverajat.lifttracker.health.ManualBurn.apply(com.silverajat.lifttracker.health.MisreadNights.apply(d, com.silverajat.lifttracker.health.MisreadNights.load(prefs)), com.silverajat.lifttracker.activity.ActivityStore(ctx.filesDir).all(), zone)
