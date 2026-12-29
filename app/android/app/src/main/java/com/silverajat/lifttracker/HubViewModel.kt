@@ -439,6 +439,7 @@ class HubViewModel(app: Application) : AndroidViewModel(app) {
                 _todayEntries.value = meals.day(today)
             }
             analysisDate = today
+            CrashLog.note("analysis")
             _analysis.value = withContext(Dispatchers.Default) {
                 runCatching {
                     Analysis.run(_days.value, sessions.all(), meals.days(today.minusDays(110), today), allWeights(), today, zone, _goal.value)
@@ -612,9 +613,14 @@ class HubViewModel(app: Application) : AndroidViewModel(app) {
     /** Everything you did, newest first (the Strain page and the Sports tab). */
     val items: StateFlow<List<com.silverajat.lifttracker.activity.ActivityItem>> = _items
 
+    private var actJob: Job? = null
+    /** When Google was last asked for an activity's heart rate (id -> time). */
+    private val ghTried = java.util.concurrent.ConcurrentHashMap<String, Long>()
+
     fun refreshActivities() {
         _activities.value = activityStore.all()
-        safeScope.launch {
+        actJob?.cancel()   // one at a time: opening the app calls this several times
+        actJob = safeScope.launch {
             var list = _activities.value
             // what the watch logged over activities you entered calories for (last 3 days: it can sync late), so only
             // the part on top of that is added (ManualBurn)
@@ -639,7 +645,10 @@ class HubViewModel(app: Application) : AndroidViewModel(app) {
                 val rest = _days.value.lastOrNull { it.restingHr != null }?.restingHr
                 withContext(Dispatchers.IO) {
                     health.windowStats(Instant.ofEpochMilli(a.startMs), Instant.ofEpochMilli(a.endMs), rest, _hrMax.value)
-                        ?: ghWindow(Instant.ofEpochMilli(a.startMs), Instant.ofEpochMilli(a.endMs), rest)
+                        ?: if (com.silverajat.lifttracker.health.GoogleHealth.worthAsking(a, ghTried[a.id], System.currentTimeMillis())) {
+                            ghTried[a.id] = System.currentTimeMillis()
+                            ghWindow(Instant.ofEpochMilli(a.startMs), Instant.ofEpochMilli(a.endMs), rest)
+                        } else null
                 }?.let { manualHr[a.id] = it }
             }
             _items.value = withContext(Dispatchers.Default) {

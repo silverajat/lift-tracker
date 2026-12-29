@@ -61,20 +61,30 @@ object GoogleHealth {
 
     /**
      * Every data point of [type] (path id, e.g. "heart-rate-variability"), newest first, matching [filter] if given.
-     * Without a filter it pages back until [stop] says a point is older than wanted.
+     * Without a filter it pages back until [stop] says a point is older than wanted. Only points [keep] wants are held:
+     * looking for a surf 3 days back, every reading since (up to 200,000) piled up in memory (29 Dec crashes).
      */
     fun list(token: String, type: String, filter: String?, pageSize: Int = 10_000, maxPages: Int = 8,
-             stop: (JSONObject) -> Boolean = { false }): List<JSONObject> {
+             keep: (JSONObject) -> Boolean = { true }, stop: (JSONObject) -> Boolean = { false }): List<JSONObject> =
+        pages(maxPages, keep, stop) { page ->
+            com.silverajat.lifttracker.CrashLog.note("Google Health $type")
+            val url = BASE + type + "/dataPoints?pageSize=$pageSize" + (filter?.let { "&filter=" + URLEncoder.encode(it, "UTF-8") } ?: "") +
+                (page?.let { "&pageToken=" + URLEncoder.encode(it, "UTF-8") } ?: "")
+            get(token, url)
+        }
+
+    /** Page after page from [fetch] (given the page token), one in memory at a time. */
+    fun pages(maxPages: Int, keep: (JSONObject) -> Boolean, stop: (JSONObject) -> Boolean, fetch: (String?) -> JSONObject): List<JSONObject> {
         val out = ArrayList<JSONObject>()
         var page: String? = null
         repeat(maxPages) {
-            val url = BASE + type + "/dataPoints?pageSize=$pageSize" + (filter?.let { "&filter=" + URLEncoder.encode(it, "UTF-8") } ?: "") +
-                (page?.let { "&pageToken=" + URLEncoder.encode(it, "UTF-8") } ?: "")
-            val o = get(token, url)
+            val o = fetch(page)
             var past = false
-            o.optJSONArray("dataPoints")?.let { a -> for (i in 0 until a.length()) { val p = a.getJSONObject(i); if (stop(p)) past = true else out += p } }
+            o.optJSONArray("dataPoints")?.let { a -> for (i in 0 until a.length()) { val p = a.getJSONObject(i); if (stop(p)) past = true else if (keep(p)) out += p } }
             if (past) return out
-            page = o.optString("nextPageToken").takeIf { it.isNotBlank() } ?: return out
+            val next = o.optString("nextPageToken").takeIf { it.isNotBlank() } ?: return out
+            if (next == page) return out
+            page = next
         }
         return out
     }
@@ -84,9 +94,9 @@ object GoogleHealth {
      * turns that down (400), no filter: page back from the newest until older than wanted (it lists newest first).
      */
     private fun listEither(token: String, path: String, json: String, filter: (String) -> String, pageSize: Int = 10_000,
-                           older: (JSONObject) -> Boolean): List<JSONObject> =
-        try { list(token, path, filter(json), pageSize) } catch (e: ApiError) {
-            if (e.code == 400) list(token, path, null, pageSize, maxPages = 20, stop = older) else throw e
+                           keep: (JSONObject) -> Boolean, older: (JSONObject) -> Boolean): List<JSONObject> =
+        try { list(token, path, filter(json), pageSize, keep = keep) } catch (e: ApiError) {
+            if (e.code == 400) list(token, path, null, pageSize, maxPages = 20, keep = keep, stop = older) else throw e
         }
 
     private fun rfc(t: Instant) = t.toString()
@@ -94,13 +104,13 @@ object GoogleHealth {
 
     private fun samples(token: String, path: String, json: String, from: Instant, to: Instant) =
         listEither(token, path, json, { p -> "$p.sample_time.physical_time >= \"${rfc(from)}\" AND $p.sample_time.physical_time < \"${rfc(to)}\"" },
+            keep = { p -> time(p.optJSONObject(json))?.let { it >= from && it < to } == true },
             older = { p -> time(p.optJSONObject(json))?.let { it < from } == true })
-            .filter { p -> time(p.optJSONObject(json))?.let { it >= from && it < to } == true }
 
     private fun daily(token: String, path: String, json: String, from: LocalDate, to: LocalDate) =
         listEither(token, path, json, { p -> "$p.date >= \"${day(from)}\" AND $p.date < \"${day(to.plusDays(1))}\"" }, 1000,
+            keep = { p -> date(p.optJSONObject(json))?.let { !it.isBefore(from) && !it.isAfter(to) } == true },
             older = { p -> date(p.optJSONObject(json))?.let { it < from } == true })
-            .filter { p -> date(p.optJSONObject(json))?.let { !it.isBefore(from) && !it.isAfter(to) } == true }
 
     private fun time(o: JSONObject?) = o?.optJSONObject("sampleTime")?.optString("physicalTime")?.let { runCatching { Instant.parse(it) }.getOrNull() }
     private fun date(o: JSONObject?) = o?.optJSONObject("date")?.let { d -> runCatching { LocalDate.of(d.getInt("year"), d.getInt("month"), d.getInt("day")) }.getOrNull() }
@@ -181,12 +191,19 @@ object GoogleHealth {
     }
 
     /** Second-by-second heart rate between [from] and [to] (for an activity). */
-    fun heartRate(token: String, from: Instant, to: Instant): List<HrSample> =
+    @Synchronized fun heartRate(token: String, from: Instant, to: Instant): List<HrSample> =
         samples(token, "heart-rate", "heartRate", from, to).mapNotNull { p ->
             val h = p.optJSONObject("heartRate") ?: return@mapNotNull null
             val bpm = h.optString("beatsPerMinute").toIntOrNull() ?: h.optInt("beatsPerMinute", 0)
             time(h)?.takeIf { bpm > 0 }?.let { HrSample(it, bpm) }
         }.sortedBy { it.time }
+
+    /**
+     * Whether to ask Google for a logged activity's heart rate: only while it could still be syncing in (a day after it
+     * ended), at most every 30 min, and never for one with calories entered (the watch was off or missed it).
+     */
+    fun worthAsking(a: com.silverajat.lifttracker.activity.Activity, lastTry: Long?, now: Long): Boolean =
+        a.kcal == null && now - a.endMs in 0..86_400_000L && (lastTry == null || now - lastTry >= 30 * 60_000L)
 
     /**
      * Is our nightly HRV steadier than Fitbit's? The typical night-to-night swing (median |change| on a log scale)

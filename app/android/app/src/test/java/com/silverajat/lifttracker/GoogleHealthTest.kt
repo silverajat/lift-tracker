@@ -32,4 +32,33 @@ class GoogleHealthTest {
         // too few nights: not yet
         assertFalse(GoogleHealth.steadiness(ours.filterKeys { it < d0.plusDays(5) }, fitbit).useOurs)
     }
+
+    @org.junit.Test fun pagingBackHoldsOnlyWhatsWanted() {
+        // 20 pages of 1,000 readings, newest first; wanted: 12,500 down to 12,401 ago
+        var held = 0; var asked = 0
+        val got = GoogleHealth.pages(20, keep = { it.getInt("n") in 12_401..12_500 }, stop = { it.getInt("n") > 12_500 }) { page ->
+            asked++
+            val p = page?.toInt() ?: 0
+            org.json.JSONObject().put("nextPageToken", "${p + 1}").put("dataPoints", org.json.JSONArray().apply {
+                for (i in 0 until 1000) put(org.json.JSONObject().put("n", p * 1000 + i)) })
+        }
+        held = got.size
+        org.junit.Assert.assertEquals(100, held)
+        org.junit.Assert.assertEquals(13, asked)
+        // the same page token again and again ends it
+        asked = 0
+        GoogleHealth.pages(20, { true }, { false }) { asked++; org.json.JSONObject().put("nextPageToken", "x") }
+        org.junit.Assert.assertEquals(2, asked)
+    }
+
+    @org.junit.Test fun googleIsOnlyAskedForHeartRateThatCouldStillSync() {
+        val end = 1_000_000_000_000L
+        fun act(kcal: Int?) = com.silverajat.lifttracker.activity.Activity("a", com.silverajat.lifttracker.activity.Sport.OTHER, end - 6_300_000L, 6300, null, "Surf", kcal = kcal)
+        val h = 3_600_000L
+        org.junit.Assert.assertTrue(GoogleHealth.worthAsking(act(null), null, end + h))
+        org.junit.Assert.assertFalse(GoogleHealth.worthAsking(act(500), null, end + h))          // the surf: watch off
+        org.junit.Assert.assertFalse(GoogleHealth.worthAsking(act(null), null, end + 30 * h))    // too long ago
+        org.junit.Assert.assertFalse(GoogleHealth.worthAsking(act(null), end + h, end + h + 60_000))
+        org.junit.Assert.assertTrue(GoogleHealth.worthAsking(act(null), end + h, end + 2 * h))
+    }
 }

@@ -31,13 +31,22 @@ object CrashLog {
         }
     }
 
+    /** The last things the app was doing, with the memory in use (MB): goes into the report. */
+    private val steps = java.util.ArrayDeque<String>()
+    fun note(what: String) = synchronized(steps) {
+        val rt = Runtime.getRuntime()
+        if (steps.size >= 25) steps.removeFirst()
+        steps.addLast("${java.time.LocalTime.now().withNano(0)} ${(rt.totalMemory() - rt.freeMemory()) / 1_048_576} MB $what")
+    }
+
     /** For background jobs: one failing (a read that errors) doesn't take the app down. */
     val guard = CoroutineExceptionHandler { _, e -> save(e, "Background job failed") }
 
     @Synchronized fun save(e: Throwable, what: String) {
         val d = dir ?: return
         runCatching {
-            val one = "$what, ${LocalDateTime.now().withNano(0)}, Android ${Build.VERSION.SDK_INT}\n" + e.stackTraceToString().take(6000)
+            val one = "$what, ${LocalDateTime.now().withNano(0)}, Android ${Build.VERSION.SDK_INT}\n" + e.stackTraceToString().take(5000) +
+                "\nBefore it:\n" + synchronized(steps) { steps.joinToString("\n") }
             val old = read(d).split(SPLIT).filter { it.isNotBlank() }
             File(d, "crashes.txt").writeText((listOf(one) + old).take(KEEP).joinToString(SPLIT))
         }

@@ -72,24 +72,26 @@ class HealthRepo(private val context: Context) {
         else runCatching { client.permissionController.getGrantedPermissions() }.getOrDefault(emptySet())
 
     private suspend fun <T : Record> readAll(type: KClass<T>, start: Instant, end: Instant): List<T> {
+        com.silverajat.lifttracker.CrashLog.note("read ${type.simpleName}")
         val out = ArrayList<T>()
         var token: String? = null
         do {
             val r = client.readRecords(ReadRecordsRequest(type, TimeRangeFilter.between(start, end), pageSize = 1000, pageToken = token))
             out += r.records
-            token = r.pageToken
+            token = r.pageToken?.takeIf { it != token }   // the same page again: stop
         } while (!token.isNullOrEmpty())
         return out
     }
 
     /** Like [readAll], keeping only what [f] makes of each record: the records themselves go page by page. */
     private suspend fun <T : Record, R> readMap(type: KClass<T>, start: Instant, end: Instant, f: (T) -> R): List<R> {
+        com.silverajat.lifttracker.CrashLog.note("read ${type.simpleName}")
         val out = ArrayList<R>()
         var token: String? = null
         do {
             val r = client.readRecords(ReadRecordsRequest(type, TimeRangeFilter.between(start, end), pageSize = 1000, pageToken = token))
             r.records.mapTo(out, f)
-            token = r.pageToken
+            token = r.pageToken?.takeIf { it != token }   // the same page again: stop
         } while (!token.isNullOrEmpty())
         return out
     }
