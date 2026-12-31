@@ -150,7 +150,7 @@ fun TodayScreen(hub: HubViewModel, gym: AppViewModel, onConnectHealth: () -> Uni
     detail?.let { d ->
         androidx.activity.compose.BackHandler { detail = null }
         when (d) {
-            Detail.RECOVERY -> RecoveryDetail(a, days, onBack = { detail = null })
+            Detail.RECOVERY -> RecoveryDetail(a, days, hrvReport = hub::hrvReport, onBack = { detail = null })
             Detail.STRAIN -> StrainDetail(a, days, items, goal, onBack = { detail = null }, onLog = { logging = true }, onOpen = { info = it })
             Detail.SLEEP -> {
                 val marked by hub.misread.collectAsStateWithLifecycle()

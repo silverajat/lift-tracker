@@ -235,6 +235,22 @@ class HubViewModel(app: Application) : AndroidViewModel(app) {
         refreshAnalysis()
     }
 
+    /** The last 10 nights' HRV readings as text (HrvReport). */
+    suspend fun hrvReport(): String {
+        val sleeps = rawDays.takeLast(10).mapNotNull { d -> d.sleep?.let { d.date to (it.start to it.end) } }.toMap()
+        if (sleeps.isEmpty()) return "No nights"
+        val from = sleeps.values.minOf { it.first }
+        val now = Instant.now()
+        val notes = ArrayList<String>()
+        val hc = withContext(Dispatchers.IO) { runCatching { health.hrvReadings(from, now) }.onFailure { notes += "Health Connect: ${it.message?.take(160)}" }.getOrDefault(emptyList()) }
+        val token = if (gh.connected) ghToken().first else null
+        if (token == null) notes += "Google Health: not connected or needs approving again"
+        val raw = if (token == null) emptyList() else withContext(Dispatchers.IO) {
+            runCatching { com.silverajat.lifttracker.health.GoogleHealth.hrvRaw(token, from, now) }.onFailure { notes += "Google Health: ${it.message?.take(160)}" }.getOrDefault(emptyList())
+        }
+        return com.silverajat.lifttracker.health.HrvReport.text(sleeps, hc, raw, gh.nights, zone, notes.joinToString("\n").ifEmpty { null })
+    }
+
     private var ghJob: Job? = null
     private suspend fun syncGoogleHealth(token: String) {
         _gh.value = ghState(syncing = true)

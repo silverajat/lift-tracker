@@ -61,4 +61,21 @@ class GoogleHealthTest {
         org.junit.Assert.assertFalse(GoogleHealth.worthAsking(act(null), end + h, end + h + 60_000))
         org.junit.Assert.assertTrue(GoogleHealth.worthAsking(act(null), end + h, end + 2 * h))
     }
+
+    @Test fun hrvReportShowsZerosAndGaps() {
+        val zone = java.time.ZoneId.of("Asia/Jakarta")
+        val d = LocalDate.of(2027, 1, 1)
+        val from = d.atTime(0, 0).atZone(zone).toInstant()
+        val to = d.atTime(1, 0).atZone(zone).toInstant()
+        fun at(m: Long) = from.plusSeconds(m * 60)
+        val t = com.silverajat.lifttracker.health.HrvReport.text(mapOf(d to (from to to)),
+            listOf(at(5) to 20.0, at(600) to 90.0),                                   // the second is long after waking
+            listOf(at(5) to 80.0, at(10) to 0.0, at(15) to null, at(20) to 90.0, at(25) to 70.0),
+            mapOf(d to GoogleHealth.Night(d, hrvFitbit = 18.0)), zone)
+        assertTrue(t, t.contains("2027-01-01, asleep 00:00-01:00"))
+        assertTrue(t, t.contains("Fitbit night 18, deep -, ours -"))
+        assertTrue(t, t.contains("Health Connect: 1 of ~12, zero/empty 0, median 20"))
+        assertTrue(t, t.contains("Google Health: 5 of ~12, zero/empty 2, median 80, 70-90, average 80"))
+        assertTrue(t, t.contains("80 0 x 90 70"))
+    }
 }

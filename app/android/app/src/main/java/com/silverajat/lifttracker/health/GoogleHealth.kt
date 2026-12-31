@@ -115,6 +115,13 @@ object GoogleHealth {
     private fun time(o: JSONObject?) = o?.optJSONObject("sampleTime")?.optString("physicalTime")?.let { runCatching { Instant.parse(it) }.getOrNull() }
     private fun date(o: JSONObject?) = o?.optJSONObject("date")?.let { d -> runCatching { LocalDate.of(d.getInt("year"), d.getInt("month"), d.getInt("day")) }.getOrNull() }
 
+    /** Every HRV reading as Google gives it, zeros and empty ones included (see HrvReport). */
+    fun hrvRaw(token: String, from: Instant, to: Instant): List<Pair<Instant, Double?>> =
+        samples(token, "heart-rate-variability", "heartRateVariability", from, to).mapNotNull { p ->
+            val h = p.optJSONObject("heartRateVariability") ?: return@mapNotNull null
+            time(h)?.let { it to h.optDouble("rootMeanSquareOfSuccessiveDifferencesMilliseconds", Double.NaN).takeIf { v -> !v.isNaN() } }
+        }
+
     /** The median of [x] after dropping readings more than 3 robust spreads from it (a few noisy windows can't move it). */
     fun robustMedian(x: List<Double>): Double? {
         if (x.size < 6) return null

@@ -1,5 +1,6 @@
 package com.silverajat.lifttracker.ui
 
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -157,7 +158,7 @@ private fun baseOf(v: List<Double>): Pair<Double, Double>? {
 // Recovery
 
 @Composable
-fun RecoveryDetail(a: Analysis.Result?, days: List<HealthDay>, onBack: () -> Unit) {
+fun RecoveryDetail(a: Analysis.Result?, days: List<HealthDay>, hrvReport: (suspend () -> String)? = null, onBack: () -> Unit) {
     val r = a?.today?.recovery
     DetailPage("Recovery", a?.today?.date?.format(dDay), onBack) {
         item {
@@ -220,6 +221,7 @@ fun RecoveryDetail(a: Analysis.Result?, days: List<HealthDay>, onBack: () -> Uni
                 }
                 TrendLine(hrv, Plate.Green, b?.let { exp(it.first - it.second) to exp(it.first + it.second) })
                 Axis(hd.firstOrNull()?.date)
+                if (hrvReport != null) ShareReadings(hrvReport)
             }
         }
         // the heart rate the recovery score uses (19 Dec): the lowest 10-minute average asleep once there are 5 nights of
@@ -829,4 +831,24 @@ private fun WeekStrip(days: List<com.silverajat.lifttracker.insights.Weekly.DayM
         row("Strain") { d -> Text(d.strain?.let { "%.0f".format(it) } ?: "–", style = MaterialTheme.typography.bodySmall.merge(Tnum), color = StrainBlue) }
         row("Gym") { d -> if (d.gym) PixelGlyph(Glyphs.dumbbell, C.Text, px = 2.dp) }
     }
+}
+
+/** Shares the last nights' HRV readings as text (HrvReport). */
+@Composable
+private fun ShareReadings(report: suspend () -> String) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val busy = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    androidx.compose.material3.TextButton(enabled = !busy.value, onClick = {
+        busy.value = true
+        scope.launch {
+            try {
+                val text = report()
+                val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(android.content.Intent.EXTRA_TEXT, text) }
+                ctx.startActivity(android.content.Intent.createChooser(send, "Share HRV readings"))
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (e: Exception) { com.silverajat.lifttracker.CrashLog.save(e, "HRV readings failed") }
+            finally { busy.value = false }
+        }
+    }) { Text(if (busy.value) "Reading…" else "Share readings", color = C.Accent) }
 }

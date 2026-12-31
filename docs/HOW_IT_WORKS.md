@@ -204,6 +204,8 @@ asks you to approve again about once a week. It adds:
 - **HRV through the night**: the app's own nightly HRV is the median of the night's readings after dropping any more than 3
   robust spreads away, so a few noisy windows can't double it. It only replaces Fitbit's number once it's proven steadier: over
   at least 7 nights, its typical night-to-night swing has to be 10%+ smaller than Fitbit's. The data check shows both swings.
+- **Share readings (1 Jan):** on the Recovery page under heart rate variability: the last 10 nights' readings as text, one by one,
+  zeros and empty ones included, from Health Connect and Google Health, next to Fitbit's nightly number.
 - **Second-by-second heart rate** for activities Health Connect doesn't cover.
 
 ## Meals from a photo

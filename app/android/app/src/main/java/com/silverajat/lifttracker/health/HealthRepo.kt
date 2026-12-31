@@ -369,6 +369,12 @@ class HealthRepo(private val context: Context) {
             .getOrDefault(emptyList()).filter { it.time >= from && it.time <= to }.sortedBy { it.time }
     }
 
+    /** Every HRV reading in a window (see HrvReport). */
+    suspend fun hrvReadings(from: Instant, to: Instant): List<Pair<Instant, Double>> {
+        if (HealthPermission.getReadPermission(HeartRateVariabilityRmssdRecord::class) !in granted()) return emptyList()
+        return readMap(HeartRateVariabilityRmssdRecord::class, from, to) { it.time to it.heartRateVariabilityMillis }
+    }
+
     /** Steps in a window (e.g. the 45 min after a meal), or null without permission. */
     suspend fun steps(from: Instant, to: Instant): Long? {
         if (HealthPermission.getReadPermission(StepsRecord::class) !in granted()) return null
