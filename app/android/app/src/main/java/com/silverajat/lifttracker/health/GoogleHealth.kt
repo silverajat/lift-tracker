@@ -44,6 +44,7 @@ object GoogleHealth {
         val spo2: Double? = null,         // average %
         val spo2Low: Double? = null,      // lower bound %
         val vo2max: Double? = null,
+        val hrvAll: Double? = null,       // log average of every reading, ms (see withHrv)
     )
 
     private fun get(token: String, url: String): JSONObject {
@@ -131,6 +132,9 @@ object GoogleHealth {
         return Analysis.median(kept)
     }
 
+    /** Average of [x] on a log scale, the usual one for HRV: a few huge readings can't carry it. */
+    fun logMean(x: List<Double>): Double? = x.filter { it > 0 }.takeIf { it.size >= 6 }?.let { v -> kotlin.math.exp(v.sumOf { ln(it) } / v.size) }
+
     /**
      * Nights from [from] to [to], each from its sleep ([sleeps]: the morning it ended -> asleep from/to).
      * Each kind of data is fetched on its own: one failing (not on this watch, not allowed) doesn't stop the others.
@@ -167,7 +171,7 @@ object GoogleHealth {
             val window = sleeps[d]
             val inNight = if (window == null) emptyList() else hrv.filter { (t, _) -> t >= window.first && t <= window.second }.map { it.second }
             val n = Night(d, robustMedian(inNight), inNight.size, ok(dHrv[d]?.first), ok(dHrv[d]?.second),
-                ok(o2[d]?.first), ok(o2[d]?.second), ok(vo2[d]))
+                ok(o2[d]?.first), ok(o2[d]?.second), ok(vo2[d]), logMean(inNight))
             if (n != Night(d)) out[d] = n
             d = d.plusDays(1)
         }
@@ -212,19 +216,20 @@ object GoogleHealth {
     fun worthAsking(a: com.silverajat.lifttracker.activity.Activity, lastTry: Long?, now: Long): Boolean =
         a.kcal == null && now - a.endMs in 0..86_400_000L && (lastTry == null || now - lastTry >= 30 * 60_000L)
 
-    /**
-     * Is our nightly HRV steadier than Fitbit's? The typical night-to-night swing (median |change| on a log scale)
-     * of each, over nights that have both. Ours is used once there are 7 such nights and it swings at least 10% less.
-     */
-    data class Steadiness(val nights: Int, val fitbitSwingPct: Double?, val oursSwingPct: Double?) {
-        val useOurs get() = nights >= 7 && fitbitSwingPct != null && oursSwingPct != null && oursSwingPct <= fitbitSwingPct * 0.9
-    }
+    /** Fewer nights than this with every reading: Fitbit's nightly number for all of them. */
+    const val ALL_MIN_NIGHTS = 10
 
-    fun steadiness(nights: Map<LocalDate, Night>, fitbit: Map<LocalDate, Double>): Steadiness {
-        val both = nights.values.filter { it.hrvOurs != null && fitbit[it.date] != null }.sortedBy { it.date }
-        fun swing(v: List<Double>) = v.zipWithNext().map { (a, b) -> abs(ln(b / a)) }.takeIf { it.size >= 3 }
-            ?.let { (kotlin.math.exp(Analysis.median(it)) - 1) * 100 }
-        return Steadiness(both.size, swing(both.map { fitbit.getValue(it.date) }), swing(both.map { it.hrvOurs!! }))
+    /**
+     * The days with the night's HRV worked out from every reading ([logMean]) instead of Fitbit's number, which is the
+     * night's middle reading (1 Jan: his readings sit at two levels, ~15-20 and ~80-130, so the middle one flips from
+     * one to the other once half the night is low: 90 one night, 33 the next). All nights one way or all the other,
+     * never mixed, since "normal" is worked out from them: every reading once 10 nights have it and the latest night
+     * has synced, else Fitbit's (a night not synced yet, or Google wanting approval again).
+     */
+    fun withHrv(days: List<HealthDay>, nights: Map<LocalDate, Night>): List<HealthDay> {
+        val last = days.lastOrNull { it.hrvMs != null } ?: return days
+        if (nights[last.date]?.hrvAll == null || days.count { nights[it.date]?.hrvAll != null } < ALL_MIN_NIGHTS) return days
+        return days.map { it.copy(hrvMs = nights[it.date]?.hrvAll) }
     }
 
     /** Saved nights and connection state. */
@@ -238,7 +243,7 @@ object GoogleHealth {
             val n = (0 until a.length()).map { a.getJSONObject(it) }.associate { j ->
                 fun d(k: String) = j.optDouble(k, Double.NaN).takeIf { !it.isNaN() }
                 val date = LocalDate.parse(j.getString("date"))
-                date to Night(date, d("ours"), j.optInt("n"), d("fitbit"), d("deep"), d("spo2"), d("spo2low"), d("vo2"))
+                date to Night(date, d("ours"), j.optInt("n"), d("fitbit"), d("deep"), d("spo2"), d("spo2low"), d("vo2"), d("all"))
             }
             val e = o.optJSONArray("errors")?.let { x -> (0 until x.length()).map { x.getString(it) } }.orEmpty()
             Saved(o.optBoolean("connected"), n, o.optLong("synced"), e)
@@ -249,7 +254,7 @@ object GoogleHealth {
             s.nights.values.sortedBy { it.date }.takeLast(120).forEach { n ->
                 val j = JSONObject().put("date", n.date.toString()).put("n", n.hrvReadings)
                 fun p(k: String, v: Double?) { if (v != null) j.put(k, v) }
-                p("ours", n.hrvOurs); p("fitbit", n.hrvFitbit); p("deep", n.hrvDeep); p("spo2", n.spo2); p("spo2low", n.spo2Low); p("vo2", n.vo2max)
+                p("ours", n.hrvOurs); p("fitbit", n.hrvFitbit); p("deep", n.hrvDeep); p("spo2", n.spo2); p("spo2low", n.spo2Low); p("vo2", n.vo2max); p("all", n.hrvAll)
                 a.put(j)
             }
             f.writeText(JSONObject().put("connected", s.connected).put("synced", s.syncedMs).put("nights", a)

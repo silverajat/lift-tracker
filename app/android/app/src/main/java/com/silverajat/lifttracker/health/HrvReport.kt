@@ -23,7 +23,7 @@ object HrvReport {
             val (from, to) = w
             append("\n$date, asleep ${from.atZone(zone).format(hm)}-${to.atZone(zone).format(hm)}\n")
             val n = nights[date]
-            append("Fitbit night ${n?.hrvFitbit?.roundToInt() ?: "-"}, deep ${n?.hrvDeep?.roundToInt() ?: "-"}, ours ${n?.hrvOurs?.roundToInt() ?: "-"}\n")
+            append("Fitbit night ${n?.hrvFitbit?.roundToInt() ?: "-"}, deep ${n?.hrvDeep?.roundToInt() ?: "-"}, average ${n?.hrvAll?.roundToInt() ?: "-"}\n")
             append(line("Health Connect", connect.filter { it.first >= from && it.first <= to.plus(Duration.ofHours(1)) }, from, to))
             append(line("Google Health", google.filter { it.first >= from && it.first <= to }, from, to))
         }

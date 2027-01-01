@@ -600,13 +600,9 @@ private fun GoogleHealthSection(g: HubViewModel.GhState, needsApproval: Boolean,
                     " · ${g.nights} nights · blood oxygen ${g.spo2Nights}" + (g.vo2?.let { " · VO2 max %.0f".format(it) } ?: "") +
                     (g.device?.let { d -> " · ${d.name} " + (d.battery?.let { "$it%" } ?: d.status?.lowercase() ?: "battery ?") } ?: ""),
                     style = MaterialTheme.typography.bodySmall, color = C.Muted)
-                g.steadiness?.let { st ->
-                    Text(when {
-                        st.fitbitSwingPct == null || st.oursSwingPct == null -> "HRV: comparing ours with Fitbit's (${st.nights} of 7 nights)"
-                        else -> "HRV night to night: Fitbit ±%.0f%%, ours ±%.0f%% → using %s".format(st.fitbitSwingPct, st.oursSwingPct,
-                            if (st.useOurs) "ours" else "Fitbit's") + if (st.nights < 7) " (${st.nights} of 7 nights)" else ""
-                    }, style = MaterialTheme.typography.bodySmall, color = C.Muted)
-                }
+                Text(if (g.hrvNights >= com.silverajat.lifttracker.health.GoogleHealth.ALL_MIN_NIGHTS) "HRV: average of every reading (${g.hrvNights} nights)"
+                    else "HRV: Fitbit's (${g.hrvNights} of ${com.silverajat.lifttracker.health.GoogleHealth.ALL_MIN_NIGHTS} nights read)",
+                    style = MaterialTheme.typography.bodySmall, color = C.Muted)
                 g.errors.take(3).forEach { Text(it, style = MaterialTheme.typography.bodySmall, color = Yellow) }
                 Row {
                     androidx.compose.material3.TextButton(onClick = onConnect) { Text("Sync now", color = C.Accent) }

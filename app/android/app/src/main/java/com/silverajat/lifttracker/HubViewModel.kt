@@ -140,7 +140,7 @@ class HubViewModel(app: Application) : AndroidViewModel(app) {
 
     data class GhState(
         val connected: Boolean, val needsApproval: Boolean, val syncing: Boolean, val syncedMs: Long, val nights: Int,
-        val spo2Nights: Int, val vo2: Double?, val steadiness: com.silverajat.lifttracker.health.GoogleHealth.Steadiness?, val errors: List<String>,
+        val spo2Nights: Int, val vo2: Double?, val hrvNights: Int, val errors: List<String>,
         val device: com.silverajat.lifttracker.health.GoogleHealth.Device? = null,
     )
     @Volatile private var ghDevice: com.silverajat.lifttracker.health.GoogleHealth.Device? = null
@@ -150,24 +150,20 @@ class HubViewModel(app: Application) : AndroidViewModel(app) {
     private val _gh = MutableStateFlow(ghState())
     val googleHealth: StateFlow<GhState> = _gh
 
-    private fun steadiness() = com.silverajat.lifttracker.health.GoogleHealth.steadiness(gh.nights,
-        rawDays.mapNotNull { d -> d.hrvMs?.let { d.date to it } }.toMap())
-
     private fun ghState(syncing: Boolean = false) = GhState(gh.connected, _ghConsent.value != null && gh.connected, syncing, gh.syncedMs,
         gh.nights.size, gh.nights.values.count { it.spo2 != null }, gh.nights.values.filter { it.vo2max != null }.maxByOrNull { it.date }?.vo2max,
-        if (gh.nights.isEmpty()) null else steadiness(), gh.errors, ghDevice)
+        gh.nights.values.count { it.hrvAll != null }, gh.errors, ghDevice)
 
-    /** Health Connect's days with the Google Health extras: blood oxygen, VO2 max, and our HRV once it's proven steadier. */
+    /** Health Connect's days with the Google Health extras: blood oxygen, VO2 max, and the night's HRV from every reading (withHrv). */
     private fun ghOverlay(days: List<HealthDay>): List<HealthDay> {
         val marked = com.silverajat.lifttracker.health.MisreadNights.load(prefs)
         // calories you entered for logged activities (read straight from the file: this runs before activityStore exists)
         fun manual(d: List<HealthDay>) = com.silverajat.lifttracker.health.ManualBurn.apply(d,
             com.silverajat.lifttracker.activity.ActivityStore(getApplication<Application>().filesDir).all(), zone)
         if (gh.nights.isEmpty()) return manual(com.silverajat.lifttracker.health.MisreadNights.apply(days, marked))
-        val ours = steadiness().useOurs
-        return manual(com.silverajat.lifttracker.health.MisreadNights.apply(days.map { d ->
+        return manual(com.silverajat.lifttracker.health.MisreadNights.apply(com.silverajat.lifttracker.health.GoogleHealth.withHrv(days, gh.nights).map { d ->
             val n = gh.nights[d.date] ?: return@map d
-            d.copy(spo2 = n.spo2 ?: d.spo2, vo2max = n.vo2max ?: d.vo2max, hrvMs = if (ours) n.hrvOurs ?: d.hrvMs else d.hrvMs)
+            d.copy(spo2 = n.spo2 ?: d.spo2, vo2max = n.vo2max ?: d.vo2max)
         }, marked))
     }
 
@@ -256,7 +252,9 @@ class HubViewModel(app: Application) : AndroidViewModel(app) {
         _gh.value = ghState(syncing = true)
         val today = LocalDate.now(zone)
         // first time: 40 days (enough for the 30-night baselines); after that the last 4 nights again
-        val from = if (gh.nights.size < 20) today.minusDays(40) else today.minusDays(4)
+        // (and once more for the older nights' every-reading HRV, 1 Jan)
+        val again = !prefs.getBoolean("gh_hrv_all", false)
+        val from = if (gh.nights.size < 20 || again) today.minusDays(40) else today.minusDays(4)
         val sleeps = rawDays.mapNotNull { d -> d.sleep?.let { d.date to (it.start to it.end) } }.toMap()
         val errors = ArrayList<String>()
         // the watch's battery (the Fitbit app's last reading)
@@ -268,6 +266,8 @@ class HubViewModel(app: Application) : AndroidViewModel(app) {
             runCatching { com.silverajat.lifttracker.health.GoogleHealth.nights(token, from, today, sleeps, zone, errors) }
                 .onFailure { errors += it.message.orEmpty().take(200) }.getOrDefault(emptyMap())
         }
+        if (again && fresh.values.count { it.hrvAll != null } >= com.silverajat.lifttracker.health.GoogleHealth.ALL_MIN_NIGHTS)
+            prefs.edit().putBoolean("gh_hrv_all", true).apply()
         gh = gh.copy(connected = true, nights = gh.nights + fresh, syncedMs = System.currentTimeMillis(), errors = errors)
         withContext(Dispatchers.IO) { ghStore.save(gh) }
         _days.value = ghOverlay(rawDays)

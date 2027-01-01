@@ -2,7 +2,6 @@ package com.silverajat.lifttracker
 
 import com.silverajat.lifttracker.health.GoogleHealth
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -17,20 +16,31 @@ class GoogleHealthTest {
         assertNull(GoogleHealth.robustMedian(listOf(30.0, 31.0)))
     }
 
-    @Test
-    fun usesOursOnlyWhenItsSteadier() {
-        val d0 = LocalDate.of(2026, 11, 1)
-        // Fitbit's nightly number jumps about (one night doubles), ours stays close
-        val fitbit = (0 until 10).associate { d0.plusDays(it.toLong()) to (if (it % 3 == 0) 66.0 else 34.0 + it % 2) }
-        val ours = (0 until 10).associate { d0.plusDays(it.toLong()) to GoogleHealth.Night(d0.plusDays(it.toLong()), hrvOurs = 34.0 + it % 2) }
-        val s = GoogleHealth.steadiness(ours, fitbit)
-        assertEquals(10, s.nights)
-        assertTrue(s.toString(), s.useOurs)
-        // the other way round: keep Fitbit's
-        val swapped = (0 until 10).associate { d0.plusDays(it.toLong()) to GoogleHealth.Night(d0.plusDays(it.toLong()), hrvOurs = fitbit.getValue(d0.plusDays(it.toLong()))) }
-        assertFalse(GoogleHealth.steadiness(swapped, ours.mapValues { it.value.hrvOurs!! }).useOurs)
-        // too few nights: not yet
-        assertFalse(GoogleHealth.steadiness(ours.filterKeys { it < d0.plusDays(5) }, fitbit).useOurs)
+    private fun hd(d: LocalDate, hrv: Double?) = com.silverajat.lifttracker.health.HealthDay(d, 9000, 2400.0, 700.0, 55, hrv, 97.0, 15.0, null, emptyList(), null)
+
+    @Test fun logMeanIsSteadyWhenReadingsSitAtTwoLevels() {
+        // 45% low and 55% low: the middle reading goes 90 -> 18, the log average moves about 15%
+        fun night(low: Int) = List(low) { 18.0 } + List(100 - low) { 90.0 }
+        val a = GoogleHealth.logMean(night(45))!!; val b = GoogleHealth.logMean(night(55))!!
+        assertEquals(43.6, a, 0.5)
+        assertEquals(37.1, b, 0.5)
+        assertNull(GoogleHealth.logMean(listOf(20.0, 30.0, 0.0)))
+    }
+
+    @Test fun hrvIsNeverAMixOfTheTwoKinds() {
+        val d0 = LocalDate.of(2026, 12, 1)
+        val days = (0L until 15).map { hd(d0.plusDays(it), 90.0) }
+        fun nights(r: LongRange) = r.associate { d0.plusDays(it) to GoogleHealth.Night(d0.plusDays(it), hrvAll = 50.0) }
+        // the last 12 nights read: all from every reading, the older ones left out
+        val on = GoogleHealth.withHrv(days, nights(3L..14L))
+        assertEquals(listOf(null, null, null) + List(12) { 50.0 }, on.map { it.hrvMs })
+        // last night not synced, or too few nights: all Fitbit's
+        assertEquals(List(15) { 90.0 }, GoogleHealth.withHrv(days, nights(1L..13L)).map { it.hrvMs })
+        assertEquals(List(15) { 90.0 }, GoogleHealth.withHrv(days, nights(8L..14L)).map { it.hrvMs })
+        // today without a night yet: judged by the latest night there is
+        val today = days + hd(d0.plusDays(15), null)
+        assertEquals(50.0, GoogleHealth.withHrv(today, nights(3L..14L))[14].hrvMs!!, 0.0)
+        assertNull(GoogleHealth.withHrv(today, nights(3L..14L))[15].hrvMs)
     }
 
     @org.junit.Test fun pagingBackHoldsOnlyWhatsWanted() {
@@ -73,7 +83,7 @@ class GoogleHealthTest {
             listOf(at(5) to 80.0, at(10) to 0.0, at(15) to null, at(20) to 90.0, at(25) to 70.0),
             mapOf(d to GoogleHealth.Night(d, hrvFitbit = 18.0)), zone)
         assertTrue(t, t.contains("2027-01-01, asleep 00:00-01:00"))
-        assertTrue(t, t.contains("Fitbit night 18, deep -, ours -"))
+        assertTrue(t, t.contains("Fitbit night 18, deep -, average -"))
         assertTrue(t, t.contains("Health Connect: 1 of ~12, zero/empty 0, median 20"))
         assertTrue(t, t.contains("Google Health: 5 of ~12, zero/empty 2, median 80, 70-90, average 80"))
         assertTrue(t, t.contains("80 0 x 90 70"))
